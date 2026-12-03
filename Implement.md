@@ -92,7 +92,9 @@ already accepted.
 ## Scope and safety rules
 
 - Do not add production dependencies without an accepted decision.
-- Milestone 0 uses the standard library or dependencies already in `uv.lock`.
+- FastAPI and Uvicorn are the only production dependencies approved for Milestone
+  0. Add them through uv; another production dependency requires a separate
+  accepted decision.
 - Do not create `frontend/` before the toolchain decision is accepted.
 - Do not edit `.env*`, credentials, or secrets.
 - Do not push, merge, deploy, create releases, or open pull requests unless the

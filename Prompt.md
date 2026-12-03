@@ -27,8 +27,8 @@ coverage.
 - Find suitable NAIP imagery through Microsoft Planetary Computer.
 - Detect candidate hell-strip polygons and return GeoJSON in EPSG:4326.
 - Recommend native plants suitable for the location and constrained planting area.
-- Display candidate polygons and plant recommendations in an interactive map UI
-  after the frontend toolchain is approved.
+- Display candidate polygons and plant recommendations in the accepted Vite,
+  React, and MapLibre UI beginning at checkpoint 2b.
 - Keep imagery, detection, and plant-data components modular and replaceable.
 - Establish a small ground-truth dataset and a repeatable evaluation method.
 
@@ -42,7 +42,8 @@ coverage.
 - Guaranteeing property boundaries, legal right-of-way, or planting permission.
 - Recommending invasive species, inventing an invasive-species list, or claiming
   professional horticultural advice.
-- Inventing ranking weights, a frontend toolchain, or an HTTP framework.
+- Inventing ranking weights, or replacing the accepted Vite, React, MapLibre, or
+  FastAPI choices without a new decision.
 - Building global imagery coverage during the US/NAIP pilot.
 - Deploying production infrastructure without a separately approved milestone.
 - Using GitHub agentic workflows as the implementation path while they are paused.
@@ -121,8 +122,9 @@ small US neighborhood area.
 - Return plant recommendations for a selected strip or location.
 - Use one consistent error shape for invalid input, oversize bounds, no coverage,
   and upstream failure.
-- Publish OpenAPI once an HTTP framework is approved. Before that approval,
-  contracts are typed Python models plus example payloads, not a new web framework.
+- Use FastAPI with Uvicorn. Milestone 0 provides `GET /health`; Milestone 1 adds
+  typed request and response contracts plus checked examples to the same app and
+  publishes them through OpenAPI.
 
 ### Frontend
 
@@ -154,8 +156,9 @@ small US neighborhood area.
 - Use typed public Python functions.
 - Keep external services behind thin interfaces suitable for test doubles.
 - Do not add production dependencies without human approval.
-- Milestone 0 may use the Python standard library and dependencies already in
-  `uv.lock`. It must not add a web framework.
+- FastAPI and Uvicorn are the only production dependencies approved for Milestone
+  0. Add them through uv and review both `pyproject.toml` and `uv.lock`; any other
+  production dependency still requires human approval.
 - Do not edit secrets, `.env*`, or credentials.
 - GitHub agentic workflows under `.github/workflows/` stay paused. Do not enable
   them, trigger them, or treat an `agent-ready` label as permission to implement.

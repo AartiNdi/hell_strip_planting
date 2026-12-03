@@ -9,17 +9,16 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 **Active milestone:** None selected  
 **Overall state:** Harness revised for review; implementation not started  
-**Next action:** Human reviews the proposed decisions below and either accepts or
-replaces them before authorizing Milestone 0.
+**Next action:** Human authorizes Milestone 0 as a local Codex task.
 
 ## Milestone status
 
 | Milestone | Status | Evidence | Next step |
 | --- | --- | --- | --- |
-| 0 — Repository baseline | not started | Existing uv package skeleton inspected | Accept or replace proposed layout and health-check rule |
+| 0 — Repository baseline | not started | D-005 and D-006 accepted | Authorize Milestone 0 |
 | 1 — API contracts | not started | No implementation evidence | Complete Milestone 0 |
 | 2a — Imagery backend | not started | No implementation evidence | Complete Milestone 1 and dependency gate |
-| 2b — Imagery UI | not started | No implementation evidence | Accept 2a and the frontend toolchain |
+| 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
@@ -88,20 +87,27 @@ instead of creating the frontend.
 
 ### D-005 — Target layout
 
-**Status:** proposed, pending human review  
-**Proposal:** Use the tree in `Plan.md`. Milestone 0 documents it and adds only the
+**Status:** accepted
+
+**Decision:** Use the tree in `Plan.md`. Milestone 0 documents it and adds only the
 health check and tests. It does not create `frontend/`, `backend/`, `ml/`, `infra/`,
 `requirements.txt`, or `docker-compose.yml`.  
-**Unblocks:** Milestone 0.
+**Consequence:** Milestone 0 may proceed with this layout. Later directories are
+created only when their owning milestone and human gates are authorized.
 
 ### D-006 — Milestone 0 health check dependencies
 
-**Status:** proposed, pending human review  
-**Proposal:** Implement health with the Python standard library or dependencies
-already in `uv.lock`. Do not add FastAPI, Starlette, or another server framework in
-Milestone 0.  
-**Unblocks:** Milestone 0. The HTTP framework remains P-001 and blocks a generated
-OpenAPI app, not the Milestone 1 typed contracts.
+**Status:** accepted
+
+**Decision:** Use FastAPI for the application and Uvicorn as its local server.
+Milestone 0 implements `GET /health` as a stable HTTP endpoint. Milestone 1 adds
+the typed application contracts and OpenAPI examples to the same FastAPI app; do
+not build a temporary standard-library server.
+
+**Consequence:** FastAPI and Uvicorn are approved production dependencies for
+Milestone 0 and must be added through uv with reviewed `pyproject.toml` and
+`uv.lock` changes. No other production dependency is approved by this decision.
+This resolves P-001 and unblocks Milestone 0.
 
 ### D-007 — Raster-only baseline detector
 
@@ -113,10 +119,14 @@ impervious surfaces is a heuristic, not proof of a sidewalk-to-curb strip.
 
 ### D-008 — Search-area cap
 
-**Status:** proposed, pending human review  
-**Proposal:** Reject a search before imagery access when the longer side exceeds
-500 m or the area exceeds 0.25 km², measured in a documented projected CRS.  
-**Unblocks:** Milestone 1 contract for the error, and every later search.
+**Status:** accepted
+
+**Decision:** Reject a search before imagery access when the longer side exceeds
+500 m or the area exceeds 0.25 km², measured in a documented projected CRS.
+
+**Consequence:** Milestone 1 must define a stable client error for an invalid or
+oversize box. Every later search must enforce the cap before imagery lookup,
+signing, or download.
 
 ### D-009 — Candidate pilot box, not approved
 
@@ -132,12 +142,13 @@ few sidewalk-to-curb strips. Confirm this box or replace it before checkpoint 2c
 
 ### D-010 — GitHub agentic workflows stay paused
 
-**Status:** proposed, pending human review  
-**Proposal:** Workflows under `.github/workflows/` remain disabled. Local Codex is
+**Status:** accepted
+
+**Decision:** Workflows under `.github/workflows/` remain disabled. Local Codex is
 the only implementation path. Do not enable, dispatch, or feed them work through
 `agent-ready`.  
-**Unblocks:** Milestone 0 documentation of the contribution path. Prevents a second
-agent from scaffolding the rejected `requirements.txt` layout.
+**Consequence:** Milestone 0 documents the local Codex contribution path. An
+`agent-ready` label is backlog metadata, not implementation authorization.
 
 ### D-011 — Deterministic fixture policy
 
@@ -147,37 +158,23 @@ GeoTIFF fixtures. Any later sample image needs its own acceptance and must be at
 most 1 MB.  
 **Unblocks:** Checkpoints 2a and 3a.
 
-## Pending decisions
-
-These are not accepted. The recommendation is input for review, not permission.
-
-### P-001 — HTTP framework
-
-**Blocks:** a generated OpenAPI application. It does not block Milestone 0 or typed
-contracts in Milestone 1.  
-**Options:**
-
-1. Stay on the standard-library health check through Milestone 1, then accept
-   FastAPI when the first real HTTP service starts.
-2. Accept FastAPI before Milestone 1 and generate OpenAPI immediately.
-3. Accept Starlette instead of FastAPI.
-
-**Recommendation:** option 1. The contract tests do not need a framework, and
-Milestone 0 must stay inside the current lockfile.  
-**Cost:** OpenAPI arrives one checkpoint later.
+## Accepted technology decisions
 
 ### P-002 — Frontend toolchain
 
-**Blocks:** checkpoint 2b. Do not create `frontend/` before acceptance.  
-**Options:**
+**Status:** accepted
 
-1. Vite, React, and MapLibre.
-2. Next.js and MapLibre.
-3. Vite, React, and Leaflet.
+**Decision:** Use Vite, React, and MapLibre for the frontend beginning at checkpoint
+2b.
 
-**Recommendation:** option 1. Vite is enough for a single map page, and MapLibre
-fits GeoJSON overlays.  
-**Cost:** a new frontend lockfile and the first approved frontend dependencies.
+**Consequence:** Checkpoint 2b may create `frontend/`, its package-manager lockfile,
+and the dependencies required by this accepted stack after checkpoint 2a is
+accepted. This decision does not authorize starting 2b early or substituting a
+different framework or map library.
+
+## Pending decisions
+
+These are not accepted. The recommendation is input for review, not permission.
 
 ### P-003 — Plant-data source
 
@@ -285,7 +282,8 @@ The integrated demonstration is not available yet. When implemented, verify:
 
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
-- D-005 through D-011 and P-001 through P-006 are not accepted.
+- D-007, D-009, D-011, and P-003 through P-006 are not accepted. D-005, D-006,
+  D-008, D-010, and P-002 are accepted; D-006 resolves P-001.
 - External NAIP and rootfast behavior has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
 - Ground-truth locations, licensing notes, and annotation method are undecided.
@@ -325,3 +323,26 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Added pending decisions for the HTTP framework, frontend toolchain, plant source,
   ranking weights, invasive-species source, and pilot-box confirmation.
 - No product code was changed, and no proposed decision was marked accepted.
+
+### 2026-12-03 — Milestone 0 operating decisions accepted
+
+- Accepted the target layout in D-005.
+- Accepted FastAPI and Uvicorn for the Milestone 0 health endpoint in D-006,
+  resolving P-001.
+- Recorded D-010 as the accepted operating constraint: GitHub agentic workflows
+  stay paused and local Codex tasks require explicit human authorization.
+- No product code or dependencies were changed.
+
+### 2026-12-03 — Search-area cap accepted
+
+- Accepted the 500 m longer-side and 0.25 km² area limits in D-008.
+- Required measurement in a documented projected CRS and rejection before any
+  imagery lookup, signing, or download.
+- No product code or dependencies were changed.
+
+### 2026-12-03 — Frontend toolchain accepted
+
+- Accepted Vite, React, and MapLibre in P-002.
+- Kept frontend creation gated on acceptance of checkpoint 2a; this decision does
+  not authorize starting checkpoint 2b.
+- No product code or dependencies were changed.

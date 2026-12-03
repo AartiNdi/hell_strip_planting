@@ -23,7 +23,7 @@ that needs them is authorized.
 hell-strip-planting/
 ├── src/hell_strip_planting/
 │   ├── __init__.py
-│   ├── health.py              # Milestone 0; stdlib or already-locked deps
+│   ├── health.py              # Milestone 0; FastAPI GET /health
 │   ├── contracts.py           # Milestone 1; models and examples
 │   ├── imagery/               # Checkpoint 2a
 │   ├── detection/             # Checkpoint 3a
@@ -57,8 +57,9 @@ and the validation baseline needed by later work.
 ### Scope
 
 - Document this layout and which milestone owns each directory.
-- Add the smallest health check using the Python standard library or dependencies
-  already present in `uv.lock`. Do not add a web framework.
+- Add a FastAPI application with a stable `GET /health` endpoint and document the
+  Uvicorn command that serves it.
+- Add FastAPI and Uvicorn through uv and review the generated lockfile change.
 - Establish `tests/` and one health-check test that does not use the network.
 - Document setup, the paused GitHub workflows, and the local Codex contribution
   workflow.
@@ -67,9 +68,10 @@ and the validation baseline needed by later work.
 
 ### Human gates
 
-- Do not add production dependencies. If a later health-check design needs one,
-  stop and ask with the decision format in `Implement.md`.
-- Do not choose or scaffold a frontend toolchain in this milestone.
+- FastAPI and Uvicorn are approved by D-006. Do not add another production
+  dependency without a separate accepted decision.
+- P-002 accepts Vite, React, and MapLibre, but do not scaffold the frontend in this
+  milestone.
 
 ### Acceptance criteria
 
@@ -77,7 +79,8 @@ and the validation baseline needed by later work.
   pieces it needs.
 - No `frontend/` directory and no `requirements.txt` exist as part of this work.
 - `uv sync --locked` succeeds.
-- The documented command serves a health response.
+- The documented command serves `GET /health` with HTTP 200 and the stable JSON
+  body `{"status": "ok"}`.
 - Required repository validation passes.
 
 ### Validation
@@ -103,10 +106,9 @@ service implementations depend on them.
 
 - Cover health, area search, oversize-bounds rejection, detection results, and
   plant recommendations.
-- If no HTTP framework has been accepted, express contracts as typed Python models
-  and checked example payloads. Do not add a framework in order to generate
-  OpenAPI.
-- Once a framework is accepted, publish OpenAPI with the same examples.
+- Express contracts as typed FastAPI request and response models with checked
+  example payloads.
+- Publish those contracts and examples through the application's OpenAPI schema.
 
 ### Acceptance criteria
 
@@ -114,7 +116,7 @@ service implementations depend on them.
 - Oversize boxes are a specified client error and are rejected before imagery work.
 - GeoJSON output is consistently EPSG:4326.
 - Contract tests pass without network access.
-- OpenAPI is present only after the HTTP-framework decision is accepted.
+- OpenAPI contains the accepted contracts and examples.
 
 ### Validation
 
@@ -135,7 +137,8 @@ replaceable imagery interface, then let the UI inspect that result.
 ### Human gates
 
 - Approve any new geospatial production dependency before adding it.
-- Accept the frontend toolchain before checkpoint 2b.
+- Use the Vite, React, and MapLibre toolchain accepted in P-002. A different
+  frontend framework or map library requires a new accepted decision.
 - Accept a pilot bounding box before checkpoint 2c. The candidate in
   `Documentation.md` is not acceptance.
 
@@ -149,7 +152,8 @@ replaceable imagery interface, then let the UI inspect that result.
 
 ### Checkpoint 2b — Imagery UI
 
-- Add the approved frontend toolchain only if it is not already present.
+- Add the accepted Vite, React, and MapLibre toolchain only if it is not already
+  present.
 - Let the user enter or draw a box within the search-area cap and call the imagery
   API.
 - Show metadata and an inspectable footprint, thumbnail, or bounded preview.
