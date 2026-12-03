@@ -46,7 +46,8 @@ stay paused and are not part of the implementation path.
 
 ## Milestone 0 — Repository baseline
 
-**Status:** not started  
+**Status:** review
+
 **Related issue:** Project scaffolding and monorepo structure
 
 ### Outcome
