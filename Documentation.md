@@ -7,15 +7,18 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** None selected  
-**Overall state:** Harness revised for review; implementation not started  
-**Next action:** Human authorizes Milestone 0 as a local Codex task.
+**Active milestone:** 0 — Repository baseline
+
+**Overall state:** Milestone 0 ready for human review; later milestones not started
+
+**Next action:** Human reviews and accepts or returns the Milestone 0 diff. Do not
+start Milestone 1 before that review.
 
 ## Milestone status
 
 | Milestone | Status | Evidence | Next step |
 | --- | --- | --- | --- |
-| 0 — Repository baseline | not started | D-005 and D-006 accepted | Authorize Milestone 0 |
+| 0 — Repository baseline | review | Health API, setup docs, and one deterministic test; required validation passes | Human review |
 | 1 — API contracts | not started | No implementation evidence | Complete Milestone 0 |
 | 2a — Imagery backend | not started | No implementation evidence | Complete Milestone 1 and dependency gate |
 | 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
@@ -234,8 +237,20 @@ poor hell-strip example.
 
 ## Validation history
 
-No implementation milestone has been validated yet. Record future runs using this
-format:
+### 2026-12-03 — Milestone 0
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Resolved 31 packages; checked 29 packages |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 14 files already formatted |
+| `uv run pytest` | passed | 1 test passed |
+| `uv run mypy src` | passed | No issues found in 2 source files |
+| `uv run uvicorn hell_strip_planting.health:app --host 127.0.0.1 --port 8765` plus `curl http://127.0.0.1:8765/health` | passed | HTTP 200 with `{"status":"ok"}` |
+
+Follow-up: human review of the Milestone 0 diff. Milestone 1 is not authorized.
+
+Use this format for future validation entries:
 
 ```text
 Date:
@@ -252,13 +267,16 @@ Current repository commands:
 
 ```bash
 uv sync --locked
+uv run uvicorn hell_strip_planting.health:app --host 127.0.0.1 --port 8000
+# Or use the project command with the same host and port defaults:
 uv run hell-strip-planting
+curl http://127.0.0.1:8000/health
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
 
-Backend, frontend, live-data, and evaluation commands must be added only after they
+Imagery, frontend, live-data, and evaluation commands must be added only after they
 exist and have been verified.
 
 ## Demonstration checklist
@@ -289,7 +307,8 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk.
-- No tests currently demonstrate the intended application behavior.
+- Only the Milestone 0 health behavior is implemented and tested; later application
+  behavior remains unimplemented.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
 
@@ -346,3 +365,18 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Kept frontend creation gated on acceptance of checkpoint 2a; this decision does
   not authorize starting checkpoint 2b.
 - No product code or dependencies were changed.
+
+### 2026-12-03 — Milestone 0 ready for review
+
+- Added the FastAPI application and stable `GET /health` response.
+- Added FastAPI and Uvicorn as the approved production dependencies and `httpx2`
+  as a development-only dependency for the in-process endpoint test.
+- Added one deterministic health test and documented setup, server commands,
+  layout ownership, and the local Codex contribution workflow.
+- Verified the documented Uvicorn command over localhost: HTTP 200 with
+  `{"status":"ok"}`.
+- `uv sync --locked`, Ruff lint, Ruff formatting, mypy, and pytest all passed;
+  pytest collected and passed one test.
+- Did not create frontend or later-milestone directories and did not modify or run
+  the paused GitHub workflows.
+- Set Milestone 0 to review. Milestone 1 remains unauthorized.
