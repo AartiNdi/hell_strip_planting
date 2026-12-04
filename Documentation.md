@@ -18,8 +18,8 @@ start Milestone 1 before that review.
 
 | Milestone | Status | Evidence | Next step |
 | --- | --- | --- | --- |
-| 0 — Repository baseline | review | Health API, setup docs, and one deterministic test; required validation passes | Human review |
-| 1 — API contracts | not started | No implementation evidence | Complete Milestone 0 |
+| 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
+| 1 — API contracts | not started | Milestone 0 accepted and merged | Authorize Milestone 1 |
 | 2a — Imagery backend | not started | No implementation evidence | Complete Milestone 1 and dependency gate |
 | 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
