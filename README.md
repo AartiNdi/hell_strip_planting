@@ -1,9 +1,7 @@
 # Hell Strip Identifier
 
 Hell Strip Identifier is a local-first application for finding likely narrow
-planting strips from aerial imagery and recommending suitable native plants. The
-current baseline provides the backend health endpoint; later behavior is defined
-in `Prompt.md` and staged in `Plan.md`.
+planting strips from aerial imagery and recommending suitable native plants.
 
 ## Requirements and setup
 
