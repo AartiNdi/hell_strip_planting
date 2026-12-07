@@ -7,20 +7,20 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 1 — API contracts
+**Active milestone:** 2a — Imagery backend
 
-**Overall state:** Milestone 1 is ready for human review; later milestones not started
+**Overall state:** Checkpoint 2a is ready for human review; later checkpoints not started
 
-**Next action:** Human reviews and accepts or returns the Milestone 1 diff. Do not
-start checkpoint 2a before that review.
+**Next action:** Human reviews and accepts or returns the checkpoint 2a diff. Do
+not start checkpoint 2b or run a live imagery request before that review.
 
 ## Milestone status
 
 | Milestone | Status | Evidence | Next step |
 | --- | --- | --- | --- |
 | 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
-| 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes | Clarify dependency gate and authorize checkpoint 2a |
-| 2a — Imagery backend | not started | No implementation evidence | Complete Milestone 1 and dependency gate |
+| 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
+| 2a — Imagery backend | review | Replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes | Human review |
 | 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
@@ -344,9 +344,10 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk.
-- Milestone 1 publishes the area-search and plant-recommendation success contracts,
-  but valid requests intentionally return a shared `501 not_implemented` response
-  until their imagery, detection, and plant-service milestones are accepted.
+- The area-search and plant-recommendation success contracts remain
+  `501 not_implemented` stubs until their detection and plant-service checkpoints
+  are accepted. Checkpoint 2a exposes imagery metadata separately at
+  `POST /api/imagery/search` without exposing signed asset URLs.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
 
@@ -441,3 +442,22 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Approved `pystac-client`, `planetary-computer`, `rasterio`, and `numpy` as the
   only new production dependencies for checkpoint 2a in D-012.
 - Did not add or install dependencies and did not start checkpoint 2a.
+
+### 2026-12-06 — Checkpoint 2a ready for review
+
+- Added the four dependencies accepted in D-012 through uv and updated the
+  generated lockfile.
+- Added a replaceable imagery catalog and clipping boundary, a Planetary Computer
+  NAIP adapter, newest-full-coverage item selection, optional-year filtering,
+  internal asset signing, and bounded raster window reads.
+- Added `POST /api/imagery/search`; its response contains item metadata, an
+  EPSG:4326 footprint, native raster CRS, dimensions, and band order, but no asset
+  URL or signing credentials.
+- Added recorded unsigned STAC JSON and synthetic in-memory raster tests covering
+  selection, no coverage, invalid and oversize bounds, signing and catalog
+  failures, CRS transformation, windowed reads, and safe API responses.
+- Did not make a live catalog or raster request, commit a GeoTIFF, create the
+  frontend, or start checkpoint 2b.
+- `uv sync --locked`, Ruff lint, Ruff formatting, mypy, and pytest pass; pytest
+  collects and passes 32 tests. The test run reports one deprecation warning from
+  `planetary-computer`'s internal Pydantic configuration.

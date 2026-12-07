@@ -9,6 +9,10 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.165.1",
+    "numpy>=2.5.5",
+    "planetary-computer>=1.0.0",
+    "pystac-client>=0.9.1",
+    "rasterio>=1.5.2",
     "uvicorn>=0.55.0",
 ]
 
@@ -26,3 +30,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[[tool.mypy.overrides]]
+module = ["planetary_computer", "rasterio", "rasterio.*"]
+ignore_missing_imports = true

@@ -1,8 +1,8 @@
-"""FastAPI application and Milestone 1 API contract routes."""
+"""FastAPI application and API routes."""
 
 from typing import Annotated, Any
 
-from fastapi import Body, FastAPI, Path, Request
+from fastapi import Body, Depends, FastAPI, Path, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -11,6 +11,7 @@ from hell_strip_planting.contracts import (
     AREA_SEARCH_REQUEST_EXAMPLE,
     AREA_SEARCH_RESPONSE_EXAMPLE,
     HEALTH_RESPONSE_EXAMPLE,
+    IMAGERY_SEARCH_RESPONSE_EXAMPLE,
     INVALID_REQUEST_ERROR_EXAMPLE,
     MAX_SEARCH_AREA_M2,
     MAX_SEARCH_SIDE_M,
@@ -27,9 +28,20 @@ from hell_strip_planting.contracts import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
+    ImagerySearchResponse,
     PlantRecommendationsResponse,
+    PolygonGeometry,
     SearchAreaTooLargeError,
     enforce_search_area_cap,
+)
+from hell_strip_planting.imagery import (
+    ImageryClipError,
+    ImageryService,
+    ImagerySigningError,
+    ImageryUpstreamError,
+    NoImageryCoverageError,
+    PlanetaryComputerNaipCatalog,
+    RasterioClipper,
 )
 
 app = FastAPI(
@@ -207,6 +219,103 @@ def get_health() -> HealthResponse:
     return HealthResponse()
 
 
+def get_imagery_service() -> ImageryService:
+    """Build the live NAIP service without opening the catalog yet."""
+    return ImageryService(
+        catalog=PlanetaryComputerNaipCatalog(),
+        clipper=RasterioClipper(),
+    )
+
+
+@app.post(
+    "/api/imagery/search",
+    response_model=ImagerySearchResponse,
+    summary="Find and clip NAIP imagery for a bounded area",
+    description=(
+        "Enforces the accepted search-area cap, selects recent NAIP coverage, "
+        "signs the chosen asset internally, and reads only the requested raster "
+        "window. Signed asset URLs are never returned."
+    ),
+    responses={
+        200: {
+            "description": "Safe metadata for the selected clipped image.",
+            "content": {
+                "application/json": {"example": IMAGERY_SEARCH_RESPONSE_EXAMPLE}
+            },
+        },
+        404: NO_COVERAGE_RESPONSE,
+        422: CLIENT_ERROR_RESPONSE,
+        502: UPSTREAM_FAILURE_RESPONSE,
+    },
+)
+def search_imagery(
+    request: Annotated[
+        AreaSearchRequest,
+        Body(
+            openapi_examples={
+                "bounded_area": {
+                    "summary": "A small bounded imagery search",
+                    "value": AREA_SEARCH_REQUEST_EXAMPLE,
+                }
+            }
+        ),
+    ],
+    service: Annotated[ImageryService, Depends(get_imagery_service)],
+) -> ImagerySearchResponse:
+    """Return safe metadata after bounded imagery selection and clipping."""
+    try:
+        result = service.fetch(request.bbox, request.year)
+    except NoImageryCoverageError as error:
+        raise _ApiContractError(
+            status_code=404,
+            code=ErrorCode.NO_COVERAGE,
+            message=str(error),
+        ) from error
+    except ImagerySigningError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="An upstream service could not complete the request.",
+            details={"stage": "signing"},
+        ) from error
+    except ImageryUpstreamError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="An upstream service could not complete the request.",
+            details={"stage": "catalog"},
+        ) from error
+    except ImageryClipError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="An upstream service could not complete the request.",
+            details={"stage": "clipping"},
+        ) from error
+
+    bbox = request.bbox
+    footprint = PolygonGeometry(
+        coordinates=[
+            [
+                (bbox.west, bbox.south),
+                (bbox.east, bbox.south),
+                (bbox.east, bbox.north),
+                (bbox.west, bbox.north),
+                (bbox.west, bbox.south),
+            ]
+        ]
+    )
+    return ImagerySearchResponse(
+        item_id=result.item.item_id,
+        acquired_at=result.item.acquired_at,
+        footprint=footprint,
+        source_crs=result.image.crs,
+        width_px=result.image.width_px,
+        height_px=result.image.height_px,
+        band_order=list(result.image.band_order),
+    )
+
+
 @app.post(
     "/api/areas/search",
     response_model=AreaSearchResponse,
@@ -214,7 +323,8 @@ def get_health() -> HealthResponse:
     description=(
         "Validates EPSG:4326 bounds and enforces the accepted search-area cap in "
         "the documented local projected CRS before any imagery work. The success "
-        "contract is available now; imagery and detection arrive in later milestones."
+        "contract is available now; imagery metadata is available separately and "
+        "candidate detection arrives in a later checkpoint."
     ),
     responses={
         200: {

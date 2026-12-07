@@ -126,7 +126,7 @@ service implementations depend on them.
 
 ## Milestone 2 — NAIP imagery service
 
-**Status:** not started  
+**Status:** in progress
 **Related issue:** NAIP STAC client and tile fetch service
 
 ### Outcome
