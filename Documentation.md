@@ -7,19 +7,19 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 0 — Repository baseline
+**Active milestone:** 1 — API contracts
 
-**Overall state:** Milestone 0 ready for human review; later milestones not started
+**Overall state:** Milestone 1 is ready for human review; later milestones not started
 
-**Next action:** Human reviews and accepts or returns the Milestone 0 diff. Do not
-start Milestone 1 before that review.
+**Next action:** Human reviews and accepts or returns the Milestone 1 diff. Do not
+start checkpoint 2a before that review.
 
 ## Milestone status
 
 | Milestone | Status | Evidence | Next step |
 | --- | --- | --- | --- |
 | 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
-| 1 — API contracts | not started | Milestone 0 accepted and merged | Authorize Milestone 1 |
+| 1 — API contracts | review | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes | Human review and accept or return |
 | 2a — Imagery backend | not started | No implementation evidence | Complete Milestone 1 and dependency gate |
 | 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
@@ -131,6 +131,13 @@ impervious surfaces is a heuristic, not proof of a sidewalk-to-curb strip.
 oversize box. Every later search must enforce the cap before imagery lookup,
 signing, or download.
 
+**Implemented measurement contract:** Milestone 1 projects EPSG:4326 source bounds
+into a custom spherical equidistant cylindrical CRS centered on each box. Its
+latitude of true scale is the box midpoint, its radius is 6,378,137 m, and its
+normative PROJ form is recorded in each oversize response. This dependency-free
+contract is the cap measurement used by later search implementations unless a new
+accepted decision replaces it.
+
 ### D-009 — Candidate pilot box, not approved
 
 **Status:** proposed candidate only; live calls are not approved  
@@ -140,7 +147,10 @@ Woodloch.
 **EPSG:4326 box:** west -95.412854, south 30.215717, east -95.407656, north
 30.220209. This is about 500 m by 500 m around that center.  
 **Caveat:** Woodloch is a three-street town of about 0.1 square miles. It may have
-few sidewalk-to-curb strips. Confirm this box or replace it before checkpoint 2c.
+few sidewalk-to-curb strips. Under the accepted Milestone 1 cap projection, this
+candidate measures about 500.012 m by 500.047 m (about 250,029 m²), so it is
+slightly over the accepted cap and will be rejected. Shrink or replace it before
+checkpoint 2c; it remains unapproved for live calls.
 **Unblocks:** nothing until accepted.
 
 ### D-010 — GitHub agentic workflows stay paused
@@ -250,6 +260,19 @@ poor hell-strip example.
 
 Follow-up: human review of the Milestone 0 diff. Milestone 1 is not authorized.
 
+### 2026-12-03 — Milestone 1
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Resolved 31 packages; checked 29 packages |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 16 files already formatted |
+| `uv run pytest` | passed | 16 tests passed |
+| `uv run mypy src` | passed | No issues found in 3 source files |
+| In-process health, search, oversize, plant, and OpenAPI exercise | passed | Health 200; valid contract stubs 501; oversize search 422 with `search_area_too_large`; OpenAPI 3.1.0 exposes 3 paths and 13 schemas |
+
+Follow-up: human review of the Milestone 1 diff. Checkpoint 2a is not authorized.
+
 Use this format for future validation entries:
 
 ```text
@@ -271,6 +294,7 @@ uv run uvicorn hell_strip_planting.health:app --host 127.0.0.1 --port 8000
 # Or use the project command with the same host and port defaults:
 uv run hell-strip-planting
 curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/openapi.json
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
@@ -304,11 +328,14 @@ The integrated demonstration is not available yet. When implemented, verify:
   D-008, D-010, and P-002 are accepted; D-006 resolves P-001.
 - External NAIP and rootfast behavior has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
+- The current Woodloch candidate is slightly over the accepted search-area cap
+  under the Milestone 1 projected measurement and must be reduced or replaced.
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk.
-- Only the Milestone 0 health behavior is implemented and tested; later application
-  behavior remains unimplemented.
+- Milestone 1 publishes the area-search and plant-recommendation success contracts,
+  but valid requests intentionally return a shared `501 not_implemented` response
+  until their imagery, detection, and plant-service milestones are accepted.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
 
@@ -380,3 +407,19 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Did not create frontend or later-milestone directories and did not modify or run
   the paused GitHub workflows.
 - Set Milestone 0 to review. Milestone 1 remains unauthorized.
+
+### 2026-12-03 — Milestone 1 ready for review
+
+- Added typed health, area-search, GeoJSON detection-result, plant-recommendation,
+  provenance, and shared error contracts.
+- Added checked request and response examples to OpenAPI for `GET /health`,
+  `POST /api/areas/search`, and `GET /api/strips/{strip_id}/plants`.
+- Normalized request failures to the shared error envelope and enforced D-008 using
+  the documented local projected measurement before the area-search stub boundary.
+- Kept valid area and plant calls as explicit `501 not_implemented` stubs; no
+  imagery, detector, plant source, ranking policy, frontend, or live call was added.
+- Added deterministic contract, boundary, error, and OpenAPI tests. Required
+  validation and the additional mypy check passed with 16 tests.
+- Reconciled D-009 with the implemented cap: its current coordinates are slightly
+  oversize and remain unapproved.
+- Set Milestone 1 to review. Checkpoint 2a remains unauthorized.
