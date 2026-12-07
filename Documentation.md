@@ -7,12 +7,12 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 2a — Imagery backend
+**Active milestone:** 2 — NAIP imagery service; checkpoint 2a complete
 
-**Overall state:** Checkpoint 2a is ready for human review; later checkpoints not started
+**Overall state:** Checkpoint 2a accepted; later checkpoints not started
 
-**Next action:** Human reviews and accepts or returns the checkpoint 2a diff. Do
-not start checkpoint 2b or run a live imagery request before that review.
+**Next action:** Explicitly authorize checkpoint 2b before starting the imagery UI.
+Do not run a live imagery request before checkpoint 2c and pilot-box acceptance.
 
 ## Milestone status
 
@@ -20,8 +20,8 @@ not start checkpoint 2b or run a live imagery request before that review.
 | --- | --- | --- | --- |
 | 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
 | 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
-| 2a — Imagery backend | review | Replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes | Human review |
-| 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
+| 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
+| 2b — Imagery UI | not started | P-002 accepted and checkpoint 2a complete | Explicitly authorize checkpoint 2b |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
@@ -282,7 +282,20 @@ Follow-up: human review of the Milestone 0 diff. Milestone 1 is not authorized.
 | `uv run mypy src` | passed | No issues found in 3 source files |
 | In-process health, search, oversize, plant, and OpenAPI exercise | passed | Health 200; valid contract stubs 501; oversize search 422 with `search_area_too_large`; OpenAPI 3.1.0 exposes 3 paths and 13 schemas |
 
-Follow-up: human review of the Milestone 1 diff. Checkpoint 2a is not authorized.
+Outcome: Milestone 1 was accepted and checkpoint 2a was subsequently authorized.
+
+### 2026-12-06 — Checkpoint 2a
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Resolved 70 packages; checked 68 packages |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 21 files already formatted |
+| `uv run pytest tests/test_imagery.py -v` | passed | 16 imagery tests passed without network access |
+| `uv run pytest` | passed with one upstream warning | 32 tests passed; `planetary-computer` emitted a Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues found in 10 source files |
+
+Outcome: checkpoint 2a was accepted on 2026-12-07. Checkpoint 2b is not authorized.
 
 Use this format for future validation entries:
 
@@ -308,11 +321,12 @@ curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/openapi.json
 uv run ruff check .
 uv run ruff format --check .
+uv run pytest tests/test_imagery.py
 uv run pytest
 ```
 
-Imagery, frontend, live-data, and evaluation commands must be added only after they
-exist and have been verified.
+Live imagery, frontend, live-data, and evaluation commands must be added only after
+they exist and have been verified.
 
 ## Demonstration checklist
 
@@ -461,3 +475,11 @@ The integrated demonstration is not available yet. When implemented, verify:
 - `uv sync --locked`, Ruff lint, Ruff formatting, mypy, and pytest pass; pytest
   collects and passes 32 tests. The test run reports one deprecation warning from
   `planetary-computer`'s internal Pydantic configuration.
+
+### 2026-12-07 — Checkpoint 2a accepted
+
+- Human review accepted the checkpoint 2a implementation and documentation.
+- Marked checkpoint 2a complete. Checkpoint 2b remains not started and requires
+  explicit authorization.
+- No live imagery request was run; checkpoint 2c still requires checkpoint 2b
+  acceptance and an accepted pilot box.
