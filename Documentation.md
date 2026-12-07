@@ -165,11 +165,22 @@ the only implementation path. Do not enable, dispatch, or feed them work through
 
 ### D-011 — Deterministic fixture policy
 
-**Status:** proposed, pending human review  
-**Proposal:** Tests use recorded JSON and synthetic in-memory arrays. Do not commit
+**Status:** accepted
+**Decision:** Tests use recorded JSON and synthetic in-memory arrays. Do not commit
 GeoTIFF fixtures. Any later sample image needs its own acceptance and must be at
 most 1 MB.  
 **Unblocks:** Checkpoints 2a and 3a.
+
+### D-012 — Checkpoint 2a production dependencies
+
+**Status:** accepted
+**Decision:** `pystac-client`, `planetary-computer`, `rasterio`, and `numpy` are
+approved as production dependencies for checkpoint 2a. No other production
+dependencies are approved.
+**Consequence:** Checkpoint 2a may add these packages through uv and update
+`pyproject.toml` and the generated `uv.lock`. Any additional production dependency
+requires a separate accepted decision. This decision approves dependencies only;
+starting checkpoint 2a still requires explicit human authorization.
 
 ## Accepted technology decisions
 
@@ -324,8 +335,8 @@ The integrated demonstration is not available yet. When implemented, verify:
 
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
-- D-007, D-009, D-011, and P-003 through P-006 are not accepted. D-005, D-006,
-  D-008, D-010, and P-002 are accepted; D-006 resolves P-001.
+- D-007, D-009, and P-003 through P-006 are not accepted. D-005, D-006, D-008,
+  D-010 through D-012, and P-002 are accepted; D-006 resolves P-001.
 - External NAIP and rootfast behavior has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
 - The current Woodloch candidate is slightly over the accepted search-area cap
@@ -423,3 +434,10 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Reconciled D-009 with the implemented cap: its current coordinates are slightly
   oversize and remain unapproved.
 - Set Milestone 1 to review. Checkpoint 2a remains unauthorized.
+
+### 2026-12-06 — Checkpoint 2a gates accepted
+
+- Accepted the deterministic fixture policy in D-011.
+- Approved `pystac-client`, `planetary-computer`, `rasterio`, and `numpy` as the
+  only new production dependencies for checkpoint 2a in D-012.
+- Did not add or install dependencies and did not start checkpoint 2a.
