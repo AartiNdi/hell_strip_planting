@@ -94,7 +94,7 @@ uv run pytest
 
 ## Milestone 1 — API contracts
 
-**Status:** review
+**Status:** complete
 **Related issue:** Core API surface and schemas
 
 ### Outcome
