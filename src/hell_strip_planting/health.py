@@ -1,9 +1,308 @@
-from fastapi import FastAPI
+"""FastAPI application and Milestone 1 API contract routes."""
 
-app = FastAPI(title="Hell Strip Identifier")
+from typing import Annotated, Any
+
+from fastapi import Body, FastAPI, Path, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from hell_strip_planting.contracts import (
+    AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+    AREA_SEARCH_REQUEST_EXAMPLE,
+    AREA_SEARCH_RESPONSE_EXAMPLE,
+    HEALTH_RESPONSE_EXAMPLE,
+    INVALID_REQUEST_ERROR_EXAMPLE,
+    MAX_SEARCH_AREA_M2,
+    MAX_SEARCH_SIDE_M,
+    NO_COVERAGE_ERROR_EXAMPLE,
+    OVERSIZE_BOUNDS_ERROR_EXAMPLE,
+    PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+    PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE,
+    SEARCH_AREA_CRS_DESCRIPTION,
+    UPSTREAM_FAILURE_ERROR_EXAMPLE,
+    AreaSearchRequest,
+    AreaSearchResponse,
+    ContractScalar,
+    ErrorCode,
+    ErrorDetail,
+    ErrorResponse,
+    HealthResponse,
+    PlantRecommendationsResponse,
+    SearchAreaTooLargeError,
+    enforce_search_area_cap,
+)
+
+app = FastAPI(
+    title="Hell Strip Identifier",
+    description=(
+        "Contract-first API for bounded hell-strip searches and native-plant "
+        "recommendations. Detection GeoJSON uses EPSG:4326 longitude/latitude "
+        "coordinates."
+    ),
+)
 
 
-@app.get("/health")
-def get_health() -> dict[str, str]:
+class _ApiContractError(Exception):
+    """Internal exception mapped to the public shared error envelope."""
+
+    def __init__(
+        self,
+        *,
+        status_code: int,
+        code: ErrorCode,
+        message: str,
+        details: dict[str, ContractScalar] | None = None,
+    ) -> None:
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.details = details or {}
+        super().__init__(message)
+
+
+def _error_response_body(
+    code: ErrorCode,
+    message: str,
+    details: dict[str, ContractScalar] | None = None,
+) -> dict[str, Any]:
+    """Serialize the shared public error envelope for a JSON response."""
+    response = ErrorResponse(
+        error=ErrorDetail(code=code, message=message, details=details or {})
+    )
+    return response.model_dump(mode="json")
+
+
+def _error_response_documentation(
+    description: str, examples: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """Build one OpenAPI response entry using the shared error model."""
+    return {
+        "model": ErrorResponse,
+        "description": description,
+        "content": {"application/json": {"examples": examples}},
+    }
+
+
+CLIENT_ERROR_RESPONSE = _error_response_documentation(
+    "The request is invalid or its bounding box exceeds the accepted search cap.",
+    {
+        "invalid_request": {
+            "summary": "Invalid request",
+            "value": INVALID_REQUEST_ERROR_EXAMPLE,
+        },
+        "search_area_too_large": {
+            "summary": "Oversize bounding box",
+            "value": OVERSIZE_BOUNDS_ERROR_EXAMPLE,
+        },
+    },
+)
+INVALID_REQUEST_RESPONSE = _error_response_documentation(
+    "The request is invalid.",
+    {
+        "invalid_request": {
+            "summary": "Invalid request",
+            "value": INVALID_REQUEST_ERROR_EXAMPLE,
+        }
+    },
+)
+NO_COVERAGE_RESPONSE = _error_response_documentation(
+    "No suitable imagery covers the requested bounds.",
+    {
+        "no_coverage": {
+            "summary": "No imagery coverage",
+            "value": NO_COVERAGE_ERROR_EXAMPLE,
+        }
+    },
+)
+UPSTREAM_FAILURE_RESPONSE = _error_response_documentation(
+    "An upstream service failed while completing the request.",
+    {
+        "upstream_failure": {
+            "summary": "Upstream service failure",
+            "value": UPSTREAM_FAILURE_ERROR_EXAMPLE,
+        }
+    },
+)
+AREA_SEARCH_NOT_IMPLEMENTED_RESPONSE = _error_response_documentation(
+    "The contract is published before its owning service milestone is implemented.",
+    {
+        "not_implemented": {
+            "summary": "Contract-only endpoint",
+            "value": AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+        }
+    },
+)
+PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_RESPONSE = _error_response_documentation(
+    "The contract is published before its owning service milestone is implemented.",
+    {
+        "not_implemented": {
+            "summary": "Contract-only endpoint",
+            "value": PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+        }
+    },
+)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation_error(
+    _request: Request, _error: RequestValidationError
+) -> JSONResponse:
+    """Normalize FastAPI request validation failures to the shared error shape."""
+    return JSONResponse(
+        status_code=422,
+        content=_error_response_body(
+            ErrorCode.INVALID_REQUEST, "Request validation failed."
+        ),
+    )
+
+
+@app.exception_handler(SearchAreaTooLargeError)
+async def handle_oversize_search_area(
+    _request: Request, error: SearchAreaTooLargeError
+) -> JSONResponse:
+    """Return a stable error with the projected measurements used by D-008."""
+    measurements = error.measurements
+    return JSONResponse(
+        status_code=422,
+        content=_error_response_body(
+            ErrorCode.SEARCH_AREA_TOO_LARGE,
+            str(error),
+            {
+                "max_side_m": MAX_SEARCH_SIDE_M,
+                "max_area_m2": MAX_SEARCH_AREA_M2,
+                "measured_width_m": round(measurements.width_m, 3),
+                "measured_height_m": round(measurements.height_m, 3),
+                "measured_area_m2": round(measurements.area_m2, 3),
+                "projected_crs": measurements.projected_crs,
+                "projection_description": SEARCH_AREA_CRS_DESCRIPTION,
+            },
+        ),
+    )
+
+
+@app.exception_handler(_ApiContractError)
+async def handle_api_contract_error(
+    _request: Request, error: _ApiContractError
+) -> JSONResponse:
+    """Return a contract stub failure in the shared public error shape."""
+    return JSONResponse(
+        status_code=error.status_code,
+        content=_error_response_body(error.code, error.message, error.details),
+    )
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    summary="Check application health",
+    responses={
+        200: {
+            "description": "The application is available.",
+            "content": {"application/json": {"example": HEALTH_RESPONSE_EXAMPLE}},
+        }
+    },
+)
+def get_health() -> HealthResponse:
     """Return the stable application health response."""
-    return {"status": "ok"}
+    return HealthResponse()
+
+
+@app.post(
+    "/api/areas/search",
+    response_model=AreaSearchResponse,
+    summary="Search a bounded area for candidate hell strips",
+    description=(
+        "Validates EPSG:4326 bounds and enforces the accepted search-area cap in "
+        "the documented local projected CRS before any imagery work. The success "
+        "contract is available now; imagery and detection arrive in later milestones."
+    ),
+    responses={
+        200: {
+            "description": "Candidate strips as GeoJSON in EPSG:4326.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "candidate_strips": {
+                            "summary": "Representative detection result",
+                            "value": AREA_SEARCH_RESPONSE_EXAMPLE,
+                        }
+                    }
+                }
+            },
+        },
+        404: NO_COVERAGE_RESPONSE,
+        422: CLIENT_ERROR_RESPONSE,
+        501: AREA_SEARCH_NOT_IMPLEMENTED_RESPONSE,
+        502: UPSTREAM_FAILURE_RESPONSE,
+    },
+)
+def search_area(
+    request: Annotated[
+        AreaSearchRequest,
+        Body(
+            openapi_examples={
+                "bounded_area": {
+                    "summary": "A small bounded search",
+                    "value": AREA_SEARCH_REQUEST_EXAMPLE,
+                }
+            }
+        ),
+    ],
+) -> AreaSearchResponse:
+    """Validate the area contract, then stop at the unimplemented service boundary."""
+    enforce_search_area_cap(request.bbox)
+    raise _ApiContractError(
+        status_code=501,
+        code=ErrorCode.NOT_IMPLEMENTED,
+        message=(
+            "Area search is not implemented until the imagery and detection milestones."
+        ),
+    )
+
+
+@app.get(
+    "/api/strips/{strip_id}/plants",
+    response_model=PlantRecommendationsResponse,
+    summary="Recommend plants for a selected candidate strip",
+    description=(
+        "Publishes the provider-neutral recommendation contract. Plant data and "
+        "ranking remain gated on later accepted decisions."
+    ),
+    responses={
+        200: {
+            "description": "Ranked recommendations with inputs and provenance.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "recommendations": {
+                            "summary": "Representative recommendation result",
+                            "value": PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE,
+                        }
+                    }
+                }
+            },
+        },
+        422: INVALID_REQUEST_RESPONSE,
+        501: PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_RESPONSE,
+        502: UPSTREAM_FAILURE_RESPONSE,
+    },
+)
+def get_plant_recommendations(
+    strip_id: Annotated[
+        str,
+        Path(
+            min_length=1,
+            description="Stable identifier of the selected candidate strip.",
+        ),
+    ],
+) -> PlantRecommendationsResponse:
+    """Stop at the unimplemented plant-service boundary."""
+    raise _ApiContractError(
+        status_code=501,
+        code=ErrorCode.NOT_IMPLEMENTED,
+        message=(
+            "Plant recommendations are not implemented until the plant "
+            "recommendation milestone."
+        ),
+        details={"strip_id": strip_id},
+    )
