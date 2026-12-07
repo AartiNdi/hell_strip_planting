@@ -7,21 +7,21 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 1 — API contracts
+**Active milestone:** 2 — NAIP imagery service; checkpoint 2a complete
 
-**Overall state:** Milestone 1 is ready for human review; later milestones not started
+**Overall state:** Checkpoint 2a accepted; later checkpoints not started
 
-**Next action:** Human reviews and accepts or returns the Milestone 1 diff. Do not
-start checkpoint 2a before that review.
+**Next action:** Explicitly authorize checkpoint 2b before starting the imagery UI.
+Do not run a live imagery request before checkpoint 2c and pilot-box acceptance.
 
 ## Milestone status
 
 | Milestone | Status | Evidence | Next step |
 | --- | --- | --- | --- |
 | 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
-| 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes | Clarify dependency gate and authorize checkpoint 2a |
-| 2a — Imagery backend | not started | No implementation evidence | Complete Milestone 1 and dependency gate |
-| 2b — Imagery UI | not started | P-002 accepted | Accept checkpoint 2a |
+| 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
+| 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
+| 2b — Imagery UI | not started | P-002 accepted and checkpoint 2a complete | Explicitly authorize checkpoint 2b |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
@@ -165,11 +165,22 @@ the only implementation path. Do not enable, dispatch, or feed them work through
 
 ### D-011 — Deterministic fixture policy
 
-**Status:** proposed, pending human review  
-**Proposal:** Tests use recorded JSON and synthetic in-memory arrays. Do not commit
+**Status:** accepted
+**Decision:** Tests use recorded JSON and synthetic in-memory arrays. Do not commit
 GeoTIFF fixtures. Any later sample image needs its own acceptance and must be at
 most 1 MB.  
 **Unblocks:** Checkpoints 2a and 3a.
+
+### D-012 — Checkpoint 2a production dependencies
+
+**Status:** accepted
+**Decision:** `pystac-client`, `planetary-computer`, `rasterio`, and `numpy` are
+approved as production dependencies for checkpoint 2a. No other production
+dependencies are approved.
+**Consequence:** Checkpoint 2a may add these packages through uv and update
+`pyproject.toml` and the generated `uv.lock`. Any additional production dependency
+requires a separate accepted decision. This decision approves dependencies only;
+starting checkpoint 2a still requires explicit human authorization.
 
 ## Accepted technology decisions
 
@@ -271,7 +282,20 @@ Follow-up: human review of the Milestone 0 diff. Milestone 1 is not authorized.
 | `uv run mypy src` | passed | No issues found in 3 source files |
 | In-process health, search, oversize, plant, and OpenAPI exercise | passed | Health 200; valid contract stubs 501; oversize search 422 with `search_area_too_large`; OpenAPI 3.1.0 exposes 3 paths and 13 schemas |
 
-Follow-up: human review of the Milestone 1 diff. Checkpoint 2a is not authorized.
+Outcome: Milestone 1 was accepted and checkpoint 2a was subsequently authorized.
+
+### 2026-12-06 — Checkpoint 2a
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Resolved 70 packages; checked 68 packages |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 21 files already formatted |
+| `uv run pytest tests/test_imagery.py -v` | passed | 16 imagery tests passed without network access |
+| `uv run pytest` | passed with one upstream warning | 32 tests passed; `planetary-computer` emitted a Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues found in 10 source files |
+
+Outcome: checkpoint 2a was accepted on 2026-12-07. Checkpoint 2b is not authorized.
 
 Use this format for future validation entries:
 
@@ -297,11 +321,12 @@ curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/openapi.json
 uv run ruff check .
 uv run ruff format --check .
+uv run pytest tests/test_imagery.py
 uv run pytest
 ```
 
-Imagery, frontend, live-data, and evaluation commands must be added only after they
-exist and have been verified.
+Live imagery, frontend, live-data, and evaluation commands must be added only after
+they exist and have been verified.
 
 ## Demonstration checklist
 
@@ -324,8 +349,8 @@ The integrated demonstration is not available yet. When implemented, verify:
 
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
-- D-007, D-009, D-011, and P-003 through P-006 are not accepted. D-005, D-006,
-  D-008, D-010, and P-002 are accepted; D-006 resolves P-001.
+- D-007, D-009, and P-003 through P-006 are not accepted. D-005, D-006, D-008,
+  D-010 through D-012, and P-002 are accepted; D-006 resolves P-001.
 - External NAIP and rootfast behavior has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
 - The current Woodloch candidate is slightly over the accepted search-area cap
@@ -333,9 +358,10 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk.
-- Milestone 1 publishes the area-search and plant-recommendation success contracts,
-  but valid requests intentionally return a shared `501 not_implemented` response
-  until their imagery, detection, and plant-service milestones are accepted.
+- The area-search and plant-recommendation success contracts remain
+  `501 not_implemented` stubs until their detection and plant-service checkpoints
+  are accepted. Checkpoint 2a exposes imagery metadata separately at
+  `POST /api/imagery/search` without exposing signed asset URLs.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
 
@@ -423,3 +449,37 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Reconciled D-009 with the implemented cap: its current coordinates are slightly
   oversize and remain unapproved.
 - Set Milestone 1 to review. Checkpoint 2a remains unauthorized.
+
+### 2026-12-06 — Checkpoint 2a gates accepted
+
+- Accepted the deterministic fixture policy in D-011.
+- Approved `pystac-client`, `planetary-computer`, `rasterio`, and `numpy` as the
+  only new production dependencies for checkpoint 2a in D-012.
+- Did not add or install dependencies and did not start checkpoint 2a.
+
+### 2026-12-06 — Checkpoint 2a ready for review
+
+- Added the four dependencies accepted in D-012 through uv and updated the
+  generated lockfile.
+- Added a replaceable imagery catalog and clipping boundary, a Planetary Computer
+  NAIP adapter, newest-full-coverage item selection, optional-year filtering,
+  internal asset signing, and bounded raster window reads.
+- Added `POST /api/imagery/search`; its response contains item metadata, an
+  EPSG:4326 footprint, native raster CRS, dimensions, and band order, but no asset
+  URL or signing credentials.
+- Added recorded unsigned STAC JSON and synthetic in-memory raster tests covering
+  selection, no coverage, invalid and oversize bounds, signing and catalog
+  failures, CRS transformation, windowed reads, and safe API responses.
+- Did not make a live catalog or raster request, commit a GeoTIFF, create the
+  frontend, or start checkpoint 2b.
+- `uv sync --locked`, Ruff lint, Ruff formatting, mypy, and pytest pass; pytest
+  collects and passes 32 tests. The test run reports one deprecation warning from
+  `planetary-computer`'s internal Pydantic configuration.
+
+### 2026-12-07 — Checkpoint 2a accepted
+
+- Human review accepted the checkpoint 2a implementation and documentation.
+- Marked checkpoint 2a complete. Checkpoint 2b remains not started and requires
+  explicit authorization.
+- No live imagery request was run; checkpoint 2c still requires checkpoint 2b
+  acceptance and an accepted pilot box.

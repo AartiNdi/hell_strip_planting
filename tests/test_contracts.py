@@ -10,6 +10,7 @@ from hell_strip_planting.contracts import (
     AREA_SEARCH_REQUEST_EXAMPLE,
     AREA_SEARCH_RESPONSE_EXAMPLE,
     HEALTH_RESPONSE_EXAMPLE,
+    IMAGERY_SEARCH_RESPONSE_EXAMPLE,
     INVALID_REQUEST_ERROR_EXAMPLE,
     NO_COVERAGE_ERROR_EXAMPLE,
     OVERSIZE_BOUNDS_ERROR_EXAMPLE,
@@ -23,6 +24,7 @@ from hell_strip_planting.contracts import (
     ErrorResponse,
     HealthResponse,
     HellStripProperties,
+    ImagerySearchResponse,
     PlantRecommendationsResponse,
     SearchAreaTooLargeError,
     enforce_search_area_cap,
@@ -127,6 +129,7 @@ def test_published_examples_validate_against_contract_models() -> None:
     assert HealthResponse.model_validate(HEALTH_RESPONSE_EXAMPLE).status == "ok"
     AreaSearchRequest.model_validate(AREA_SEARCH_REQUEST_EXAMPLE)
     AreaSearchResponse.model_validate(AREA_SEARCH_RESPONSE_EXAMPLE)
+    ImagerySearchResponse.model_validate(IMAGERY_SEARCH_RESPONSE_EXAMPLE)
     PlantRecommendationsResponse.model_validate(PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE)
     for example in (
         INVALID_REQUEST_ERROR_EXAMPLE,
@@ -160,14 +163,18 @@ def test_openapi_publishes_contracts_and_checked_examples() -> None:
     paths = schema["paths"]
     components = schema["components"]["schemas"]
 
-    assert {"/health", "/api/areas/search", "/api/strips/{strip_id}/plants"} <= set(
-        paths
-    )
+    assert {
+        "/health",
+        "/api/areas/search",
+        "/api/imagery/search",
+        "/api/strips/{strip_id}/plants",
+    } <= set(paths)
     assert {
         "HealthResponse",
         "AreaSearchRequest",
         "AreaSearchResponse",
         "HellStripFeature",
+        "ImagerySearchResponse",
         "PlantRecommendationsResponse",
         "ErrorResponse",
     } <= set(components)
@@ -198,6 +205,12 @@ def test_openapi_publishes_contracts_and_checked_examples() -> None:
         ]["value"]
         == AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE
     )
+
+    imagery_operation = paths["/api/imagery/search"]["post"]
+    assert imagery_operation["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ] == {"$ref": "#/components/schemas/ImagerySearchResponse"}
+    assert set(imagery_operation["responses"]) >= {"200", "404", "422", "502"}
 
     plant_response = paths["/api/strips/{strip_id}/plants"]["get"]["responses"]["200"][
         "content"

@@ -1,6 +1,7 @@
 """Typed API contracts for the Hell Strip Identifier application."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from math import cos, isclose, isfinite, radians
 from typing import Annotated, Any, Literal, Self
@@ -48,6 +49,26 @@ AREA_SEARCH_RESPONSE_EXAMPLE: dict[str, Any] = {
             },
         }
     ],
+}
+IMAGERY_SEARCH_RESPONSE_EXAMPLE: dict[str, Any] = {
+    "item_id": "tx_m_3009564_ne_15_060_20240101",
+    "acquired_at": "2024-01-01T16:30:00Z",
+    "footprint": {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [-95.4115, 30.2165],
+                [-95.4105, 30.2165],
+                [-95.4105, 30.2175],
+                [-95.4115, 30.2175],
+                [-95.4115, 30.2165],
+            ]
+        ],
+    },
+    "source_crs": "EPSG:26915",
+    "width_px": 111,
+    "height_px": 111,
+    "band_order": ["red", "green", "blue", "nir"],
 }
 PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE: dict[str, Any] = {
     "strip_id": "strip-001",
@@ -238,6 +259,28 @@ class PolygonGeometry(ContractModel):
                 if not -90.0 <= latitude <= 90.0:
                     raise ValueError("GeoJSON latitude must be between -90 and 90.")
         return self
+
+
+class ImagerySearchResponse(ContractModel):
+    """Safe metadata for one clipped image; signed asset URLs are never exposed."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [IMAGERY_SEARCH_RESPONSE_EXAMPLE]},
+    )
+
+    item_id: str = Field(min_length=1)
+    acquired_at: datetime
+    footprint: PolygonGeometry = Field(
+        description="Requested EPSG:4326 bounds represented as a GeoJSON polygon."
+    )
+    source_crs: str = Field(
+        min_length=1,
+        description="Native projected CRS retained by the clipped raster window.",
+    )
+    width_px: int = Field(gt=0)
+    height_px: int = Field(gt=0)
+    band_order: Annotated[list[str], Field(min_length=1)]
 
 
 class HellStripProperties(ContractModel):

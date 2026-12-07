@@ -1,0 +1,80 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "stac_version": "1.0.0",
+      "type": "Feature",
+      "id": "naip-2022",
+      "collection": "naip",
+      "bbox": [-95.42, 30.20, -95.40, 30.23],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-95.42, 30.20],
+          [-95.40, 30.20],
+          [-95.40, 30.23],
+          [-95.42, 30.23],
+          [-95.42, 30.20]
+        ]]
+      },
+      "properties": {"datetime": "2022-09-15T16:00:00Z"},
+      "links": [],
+      "assets": {
+        "image": {
+          "href": "https://example.invalid/naip-2022.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      }
+    },
+    {
+      "stac_version": "1.0.0",
+      "type": "Feature",
+      "id": "naip-2024",
+      "collection": "naip",
+      "bbox": [-95.42, 30.20, -95.40, 30.23],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-95.42, 30.20],
+          [-95.40, 30.20],
+          [-95.40, 30.23],
+          [-95.42, 30.23],
+          [-95.42, 30.20]
+        ]]
+      },
+      "properties": {"datetime": "2024-08-20T16:00:00Z"},
+      "links": [],
+      "assets": {
+        "image": {
+          "href": "https://example.invalid/naip-2024.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      }
+    },
+    {
+      "stac_version": "1.0.0",
+      "type": "Feature",
+      "id": "naip-partial-2025",
+      "collection": "naip",
+      "bbox": [-95.4110, 30.2160, -95.4090, 30.2190],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-95.4110, 30.2160],
+          [-95.4090, 30.2160],
+          [-95.4090, 30.2190],
+          [-95.4110, 30.2190],
+          [-95.4110, 30.2160]
+        ]]
+      },
+      "properties": {"datetime": "2025-07-01T16:00:00Z"},
+      "links": [],
+      "assets": {
+        "image": {
+          "href": "https://example.invalid/naip-partial-2025.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      }
+    }
+  ]
+}
