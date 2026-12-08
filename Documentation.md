@@ -9,9 +9,9 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 **Active milestone:** Milestone 2 complete; no Milestone 3 checkpoint authorized
 
-**Overall state:** Checkpoints 2a, 2b, and 2c are accepted
+**Overall state:** Milestone 2 and D-007 are accepted; checkpoint 3a is not started
 
-**Next action:** Review and accept or revise D-007 before authorizing checkpoint 3a.
+**Next action:** Explicitly authorize checkpoint 3a before implementation begins.
 
 ## Milestone status
 
@@ -22,7 +22,7 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 | 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
 | 2b — Imagery UI | complete | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes |  |
 | 2c — Imagery live smoke | complete | Human-accepted live search, bounded clip, and browser smoke for D-009 with and without a year; required validation passes |  |
-| 3a — Detector backend | not started | No implementation evidence | Accept D-007 and explicitly authorize 3a |
+| 3a — Detector backend | not started | D-007 raster-only detector boundary accepted | Explicitly authorize 3a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
 | 3c — Pilot inspection | not started | No implementation evidence | Accept 3b and a pilot clip |
 | 4a — Plant backend | not started | No implementation evidence | Accept plant source, weights, and invasive source |
@@ -113,11 +113,15 @@ This resolves P-001 and unblocks Milestone 0.
 
 ### D-007 — Raster-only baseline detector
 
-**Status:** proposed, pending human review  
-**Proposal:** Milestone 3 uses only the clipped raster. It must not add
-OpenStreetMap or another road, sidewalk, or parcel source. Image context between
-impervious surfaces is a heuristic, not proof of a sidewalk-to-curb strip.  
-**Unblocks:** Checkpoint 3a.
+**Status:** accepted
+
+**Decision:** Milestone 3 uses a raster-only baseline detector. It must not use
+external road, sidewalk, parcel, curb, or other vector reference datasets as
+detection inputs. The detector may return candidate polygons as GeoJSON output.
+
+**Consequence:** Checkpoint 3a may be explicitly authorized without adding an
+external vector data source. Any later vector reference input requires a separate
+accepted decision.
 
 ### D-008 — Search-area cap
 
@@ -409,9 +413,8 @@ The integrated demonstration is not available yet. When implemented, verify:
 
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
-- D-007 and P-003 through P-005 are not accepted. D-005, D-006, and D-008 through
-  D-013 are accepted; P-002 is accepted, D-006 resolves P-001, and D-009 resolves
-  P-006.
+- P-003 through P-005 are not accepted. D-005 through D-013 and P-002 are
+  accepted; D-006 resolves P-001, and D-009 resolves P-006.
 - Live NAIP behavior is verified for the accepted D-009 box. Searches with an
   explicit `year` of 2024 and with no year both returned and clipped item
   `tx_m_3009553_ne_15_060_20241013`. The earlier yearless `no_coverage` result was
@@ -626,3 +629,12 @@ The integrated demonstration is not available yet. When implemented, verify:
   all accepted.
 - Left Milestone 3 unstarted. Checkpoint 3a still requires acceptance of D-007 and
   explicit human authorization.
+
+### 2026-12-07 — Raster-only detector boundary accepted
+
+- Accepted D-007 for Milestone 3.
+- Limited detection inputs to clipped raster data; external road, sidewalk,
+  parcel, curb, and other vector reference datasets are not authorized.
+- Clarified that GeoJSON candidate polygons remain allowed as detector output.
+- Unblocked the D-007 gate for checkpoint 3a. Checkpoint 3a has not started and
+  still requires explicit human authorization.
