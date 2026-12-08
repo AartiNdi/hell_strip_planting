@@ -7,12 +7,11 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 2 — NAIP imagery service; checkpoint 2c awaiting authorization
+**Active milestone:** 2 — NAIP imagery service; checkpoint 2c in review
 
-**Overall state:** Checkpoint 2b and the checkpoint 2c pilot box are accepted
+**Overall state:** Checkpoint 2c live smoke and validation are complete
 
-**Next action:** Obtain explicit human authorization before starting checkpoint 2c
-or making its live imagery requests.
+**Next action:** Review checkpoint 2c. Do not start Milestone 3.
 
 ## Milestone status
 
@@ -22,7 +21,7 @@ or making its live imagery requests.
 | 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
 | 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
 | 2b — Imagery UI | complete | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes |  |
-| 2c — Imagery live smoke | not started | Checkpoint 2b and the D-009 pilot box are accepted | Obtain explicit authorization to start 2c |
+| 2c — Imagery live smoke | review | Accepted D-009 box returned and displayed bounded 2024 NAIP metadata with and without a year; required validation passes | Human review |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
 | 3c — Pilot inspection | not started | No implementation evidence | Accept 3b and a pilot clip |
@@ -151,7 +150,9 @@ accepted Milestone 1 projection, within the D-008 limits.
 
 **Evidence:** A human-run 2024 search returned NAIP item
 `tx_m_3009553_ne_15_060_20241013`, and the checkpoint 2b frontend displayed the
-result. The yearless-search discrepancy remains checkpoint 2c investigation work.
+result. Checkpoint 2c repeated the live search with and without `year: 2024`; both
+requests returned and clipped the same item, and the yearless browser flow displayed
+its footprint and metadata.
 
 **Caveat:** The box may contain too few sidewalk-to-curb strips, so later detection
 work may need a different accepted pilot if visual inspection finds it unsuitable.
@@ -324,6 +325,28 @@ authorized, implemented, reviewed, and accepted on 2026-12-07.
 Outcome: checkpoint 2b was accepted on 2026-12-07. No external basemap, drawing
 plugin, or checkpoint 2c work was added during its implementation.
 
+### 2026-12-07 — Checkpoint 2c
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| Live `ImageryService.fetch` for D-009 with `year=2024` | passed | Returned `tx_m_3009553_ne_15_060_20241013`; clipped EPSG:26915 raster window was 165 × 189 pixels with red, green, blue, and NIR bands |
+| Live `ImageryService.fetch` for D-009 without a year | passed | Returned and clipped the same item and metadata; the earlier `no_coverage` result was not reproduced |
+| Live `POST /api/imagery/search` with and without `year: 2024` | passed | Both bounded requests returned HTTP 200 with the same credential-safe metadata |
+| Browser smoke test at `http://127.0.0.1:5174` with the year blank | passed | The accepted bounds submitted through the current Vite proxy; the footprint rendered and the selected item, acquisition date, CRS, dimensions, and band order were visible |
+| `uv sync --locked` | passed | Resolved 70 packages; checked 68 packages |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 21 files already formatted |
+| `uv run pytest` | passed with one upstream warning | 32 tests passed; `planetary-computer` emitted its existing Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues found in 10 source files |
+| `npm ci` | passed with one install-script notice | Installed and audited 248 packages; 0 vulnerabilities; optional `fsevents` install script was not approved or run |
+| `npm run lint` | passed | ESLint reported no issues |
+| `npm run test` | passed | 8 mocked UI and MapLibre tests passed; no live service calls |
+| `npm run typecheck` | passed | TypeScript reported no errors |
+| `npm run build` | passed with one bundle-size warning | Vite built the frontend; the MapLibre-containing JavaScript bundle remains 1,298.73 kB (365.95 kB gzip) |
+
+Outcome: checkpoint 2c is ready for human review. No product code, production
+dependency, external basemap, downloaded raster, or Milestone 3 work was added.
+
 Use this format for future validation entries:
 
 ```text
@@ -346,6 +369,9 @@ uv run uvicorn hell_strip_planting.health:app --host 127.0.0.1 --port 8000
 uv run hell-strip-planting
 curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/openapi.json
+curl -X POST http://127.0.0.1:8000/api/imagery/search \
+  -H 'Content-Type: application/json' \
+  -d '{"bbox":[-95.4115,30.2165,-95.4105,30.2175]}'
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest tests/test_imagery.py
@@ -359,8 +385,8 @@ npm run typecheck
 npm run build
 ```
 
-Live imagery, later live-data, and evaluation commands must be added only after
-they exist and have been verified.
+Later live-data and evaluation commands must be added only after they exist and
+have been verified.
 
 ## Demonstration checklist
 
@@ -386,13 +412,13 @@ The integrated demonstration is not available yet. When implemented, verify:
 - D-007 and P-003 through P-005 are not accepted. D-005, D-006, and D-008 through
   D-013 are accepted; P-002 is accepted, D-006 resolves P-001, and D-009 resolves
   P-006.
-- Live NAIP behavior is only partially verified. For bounds
-  `[-95.4115, 30.2165, -95.4105, 30.2175]`, an explicit `year` of 2024 returns
-  item `tx_m_3009553_ne_15_060_20241013`, while the same request without a year
-  returns `no_coverage`. Checkpoint 2c must reproduce and diagnose the difference.
-  If this is a catalog-query or selection defect, fix it with a deterministic
-  regression test; otherwise document the provider behavior and clarify the UI.
-  Live rootfast behavior has not been verified.
+- Live NAIP behavior is verified for the accepted D-009 box. Searches with an
+  explicit `year` of 2024 and with no year both returned and clipped item
+  `tx_m_3009553_ne_15_060_20241013`. The earlier yearless `no_coverage` result was
+  not reproducible through the service, API, or current browser flow, so there is
+  no evidence of a catalog-query or item-selection defect to repair. Monitor for a
+  recurrence before attributing it to provider behavior. Live rootfast behavior
+  has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
@@ -561,7 +587,9 @@ The integrated demonstration is not available yet. When implemented, verify:
   repair it and add a deterministic regression test in 2c. If it is upstream
   behavior, document the limitation and update the UI guidance.
 - This observation does not change checkpoint 2b's mocked UI acceptance evidence.
-  The behavior remains checkpoint 2c investigation work.
+  Checkpoint 2c later reproduced the exact request successfully through the
+  service, API, and browser, so no product defect or provider limitation was
+  established.
 
 ### 2026-12-07 — Checkpoint 2b and pilot box accepted
 
@@ -572,3 +600,21 @@ The integrated demonstration is not available yet. When implemented, verify:
   10,708.268 m² under the Milestone 1 measurement contract.
 - Resolved P-006 and unblocked checkpoint 2c's pilot-box gate. Checkpoint 2c has
   not started and still requires explicit human authorization.
+
+### 2026-12-07 — Checkpoint 2c ready for review
+
+- Ran live searches and bounded raster clips for the accepted D-009 box with
+  `year=2024` and with no year. Both selected
+  `tx_m_3009553_ne_15_060_20241013` and produced a 165 × 189 pixel EPSG:26915
+  window with red, green, blue, and NIR bands.
+- Repeated both requests through `POST /api/imagery/search`; each returned HTTP 200
+  with safe metadata and no signed asset URL.
+- Completed the browser flow with the year blank. The requested footprint and all
+  returned metadata rendered successfully.
+- Determined that the earlier yearless `no_coverage` result is not reproducible in
+  the current service, API, or UI. No code or UI change was made without evidence
+  of a defect or provider limitation.
+- Ran all backend and frontend validation successfully. The existing upstream
+  Pydantic deprecation and non-failing MapLibre bundle-size warnings remain.
+- Did not retain a raster, add dependencies, or begin Milestone 3. Stopped for
+  human review.
