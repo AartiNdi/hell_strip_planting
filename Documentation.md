@@ -7,12 +7,12 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 2 — NAIP imagery service; checkpoint 2b in review
+**Active milestone:** 2 — NAIP imagery service; checkpoint 2c awaiting authorization
 
-**Overall state:** Checkpoint 2b implementation complete and ready for human review
+**Overall state:** Checkpoint 2b and the checkpoint 2c pilot box are accepted
 
-**Next action:** Review checkpoint 2b. Do not start checkpoint 2c or run a live
-imagery smoke test before checkpoint 2b and a pilot box are accepted.
+**Next action:** Obtain explicit human authorization before starting checkpoint 2c
+or making its live imagery requests.
 
 ## Milestone status
 
@@ -21,8 +21,8 @@ imagery smoke test before checkpoint 2b and a pilot box are accepted.
 | 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
 | 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
 | 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
-| 2b — Imagery UI | review | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes | Human review |
-| 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
+| 2b — Imagery UI | complete | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes |  |
+| 2c — Imagery live smoke | not started | Checkpoint 2b and the D-009 pilot box are accepted | Obtain explicit authorization to start 2c |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
 | 3c — Pilot inspection | not started | No implementation evidence | Accept 3b and a pilot clip |
@@ -138,20 +138,26 @@ normative PROJ form is recorded in each oversize response. This dependency-free
 contract is the cap measurement used by later search implementations unless a new
 accepted decision replaces it.
 
-### D-009 — Candidate pilot box, not approved
+### D-009 — Pilot box
 
-**Status:** proposed candidate only; live calls are not approved  
-**Place:** Woodloch town center, Montgomery County, Texas.  
-**Source center:** 30.217963, -95.410255, from the Wikipedia coordinates for
-Woodloch.  
-**EPSG:4326 box:** west -95.412854, south 30.215717, east -95.407656, north
-30.220209. This is about 500 m by 500 m around that center.  
-**Caveat:** Woodloch is a three-street town of about 0.1 square miles. It may have
-few sidewalk-to-curb strips. Under the accepted Milestone 1 cap projection, this
-candidate measures about 500.012 m by 500.047 m (about 250,029 m²), so it is
-slightly over the accepted cap and will be rejected. Shrink or replace it before
-checkpoint 2c; it remains unapproved for live calls.
-**Unblocks:** nothing until accepted.
+**Status:** accepted
+
+**Place:** Woodloch, Montgomery County, Texas.
+
+**EPSG:4326 box:** west -95.4115, south 30.2165, east -95.4105, north 30.2175.
+
+**Cap measurement:** about 96.194 m by 111.319 m (about 10,708.268 m²) under the
+accepted Milestone 1 projection, within the D-008 limits.
+
+**Evidence:** A human-run 2024 search returned NAIP item
+`tx_m_3009553_ne_15_060_20241013`, and the checkpoint 2b frontend displayed the
+result. The yearless-search discrepancy remains checkpoint 2c investigation work.
+
+**Caveat:** The box may contain too few sidewalk-to-curb strips, so later detection
+work may need a different accepted pilot if visual inspection finds it unsuitable.
+
+**Unblocks:** the pilot-box gate for checkpoints 2c, 3c, and 4c. Starting each
+checkpoint still requires its other gates and explicit human authorization.
 
 ### D-010 — GitHub agentic workflows stay paused
 
@@ -257,19 +263,6 @@ contains these fields.
 **Recommendation:** option 3, fail closed when neither source can be checked.  
 **Cost:** one more lookup per recommendation, behind the plant client.
 
-### P-006 — Pilot box confirmation
-
-**Blocks:** checkpoints 2c, 3c, and 4c.  
-**Options:**
-
-1. Accept the Woodloch box in D-009.
-2. Replace it with a sidewalk-rich block in Montgomery County or another Texas city.
-3. Defer the choice until checkpoint 2a is in review.
-
-**Recommendation:** option 3. D-009 is a concrete default, but Woodloch may be a
-poor hell-strip example.  
-**Cost:** no live imagery until the box is accepted.
-
 ## Validation history
 
 ### 2026-12-03 — Milestone 0
@@ -310,7 +303,7 @@ Outcome: Milestone 1 was accepted and checkpoint 2a was subsequently authorized.
 | `uv run mypy src tests` | passed | No issues found in 10 source files |
 
 Outcome: checkpoint 2a was accepted on 2026-12-07. Checkpoint 2b was subsequently
-authorized and is now in review.
+authorized, implemented, reviewed, and accepted on 2026-12-07.
 
 ### 2026-12-07 — Checkpoint 2b
 
@@ -328,8 +321,8 @@ authorized and is now in review.
 | `uv run mypy src tests` | passed | No issues found in 10 source files |
 | Idle-page browser inspection at `http://127.0.0.1:4173` | passed | Bounds form, search limits, empty result state, and desktop layout rendered; the form was not submitted |
 
-Outcome: checkpoint 2b is ready for human review. No external basemap, drawing
-plugin, live imagery request, or checkpoint 2c work was added.
+Outcome: checkpoint 2b was accepted on 2026-12-07. No external basemap, drawing
+plugin, or checkpoint 2c work was added during its implementation.
 
 Use this format for future validation entries:
 
@@ -390,8 +383,9 @@ The integrated demonstration is not available yet. When implemented, verify:
 
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
-- D-007, D-009, and P-003 through P-006 are not accepted. D-005, D-006, D-008,
-  D-010 through D-013, and P-002 are accepted; D-006 resolves P-001.
+- D-007 and P-003 through P-005 are not accepted. D-005, D-006, and D-008 through
+  D-013 are accepted; P-002 is accepted, D-006 resolves P-001, and D-009 resolves
+  P-006.
 - Live NAIP behavior is only partially verified. For bounds
   `[-95.4115, 30.2165, -95.4105, 30.2175]`, an explicit `year` of 2024 returns
   item `tx_m_3009553_ne_15_060_20241013`, while the same request without a year
@@ -400,8 +394,6 @@ The integrated demonstration is not available yet. When implemented, verify:
   regression test; otherwise document the provider behavior and clarify the UI.
   Live rootfast behavior has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
-- The current Woodloch candidate is slightly over the accepted search-area cap
-  under the Milestone 1 projected measurement and must be reduced or replaced.
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk.
@@ -569,5 +561,14 @@ The integrated demonstration is not available yet. When implemented, verify:
   repair it and add a deterministic regression test in 2c. If it is upstream
   behavior, document the limitation and update the UI guidance.
 - This observation does not change checkpoint 2b's mocked UI acceptance evidence.
-  Checkpoint 2c remains blocked on checkpoint 2b acceptance and an accepted pilot
-  box.
+  The behavior remains checkpoint 2c investigation work.
+
+### 2026-12-07 — Checkpoint 2b and pilot box accepted
+
+- Human review accepted the checkpoint 2b implementation and documentation.
+- Replaced the oversize D-009 candidate with the tested Woodloch box
+  `[-95.4115, 30.2165, -95.4105, 30.2175]` and accepted it for live pilot work.
+- Confirmed the accepted box is within D-008 at about 96.194 m by 111.319 m and
+  10,708.268 m² under the Milestone 1 measurement contract.
+- Resolved P-006 and unblocked checkpoint 2c's pilot-box gate. Checkpoint 2c has
+  not started and still requires explicit human authorization.
