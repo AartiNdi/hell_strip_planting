@@ -7,12 +7,12 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 2 — NAIP imagery service; checkpoint 2a complete
+**Active milestone:** 2 — NAIP imagery service; checkpoint 2b in review
 
-**Overall state:** Checkpoint 2a accepted; later checkpoints not started
+**Overall state:** Checkpoint 2b implementation complete and ready for human review
 
-**Next action:** Explicitly authorize checkpoint 2b before starting the imagery UI.
-Do not run a live imagery request before checkpoint 2c and pilot-box acceptance.
+**Next action:** Review checkpoint 2b. Do not start checkpoint 2c or run a live
+imagery smoke test before checkpoint 2b and a pilot box are accepted.
 
 ## Milestone status
 
@@ -21,7 +21,7 @@ Do not run a live imagery request before checkpoint 2c and pilot-box acceptance.
 | 0 — Repository baseline | complete | Health API, setup docs, and one deterministic test; required validation passes |  |
 | 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
 | 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
-| 2b — Imagery UI | not started | P-002 accepted and checkpoint 2a complete | Explicitly authorize checkpoint 2b |
+| 2b — Imagery UI | review | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes | Human review |
 | 2c — Imagery live smoke | not started | No implementation evidence | Accept 2b and a pilot box |
 | 3a — Detector backend | not started | No implementation evidence | Accept 2a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
@@ -182,6 +182,20 @@ dependencies are approved.
 requires a separate accepted decision. This decision approves dependencies only;
 starting checkpoint 2a still requires explicit human authorization.
 
+### D-013 — Checkpoint 2b frontend dependencies and boundaries
+
+**Status:** accepted
+
+**Decision:** Use npm, TypeScript, Vite, React, and MapLibre for checkpoint 2b.
+Production packages are limited to `react`, `react-dom`, and `maplibre-gl`.
+Development packages are limited to the Vite/TypeScript build tools, ESLint and
+its React/TypeScript support, Vitest with jsdom and Testing Library, and required
+type definitions.
+
+**Consequence:** Checkpoint 2b may create the locked `frontend/` project and mocked
+UI tests. It must not add a drawing plugin, choose an external basemap provider,
+make live Planetary Computer calls in automated tests, or begin checkpoint 2c.
+
 ## Accepted technology decisions
 
 ### P-002 — Frontend toolchain
@@ -295,7 +309,27 @@ Outcome: Milestone 1 was accepted and checkpoint 2a was subsequently authorized.
 | `uv run pytest` | passed with one upstream warning | 32 tests passed; `planetary-computer` emitted a Pydantic deprecation warning |
 | `uv run mypy src tests` | passed | No issues found in 10 source files |
 
-Outcome: checkpoint 2a was accepted on 2026-12-07. Checkpoint 2b is not authorized.
+Outcome: checkpoint 2a was accepted on 2026-12-07. Checkpoint 2b was subsequently
+authorized and is now in review.
+
+### 2026-12-07 — Checkpoint 2b
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `npm ci` | passed with one install-script notice | Installed and audited 248 packages; 0 vulnerabilities; optional `fsevents` install script was not approved or run |
+| `npm run lint` | passed | ESLint reported no issues |
+| `npm run test` | passed | 8 mocked UI and MapLibre tests passed; no live service calls |
+| `npm run typecheck` | passed | TypeScript reported no errors |
+| `npm run build` | passed with one bundle-size warning | Vite produced the production build; the MapLibre-containing JavaScript bundle is 1,298.73 kB (365.95 kB gzip) |
+| `uv sync --locked` | passed | Resolved 70 packages; lockfile unchanged |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 21 files already formatted |
+| `uv run pytest` | passed with one upstream warning | 32 tests passed; `planetary-computer` emitted its existing Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues found in 10 source files |
+| Idle-page browser inspection at `http://127.0.0.1:4173` | passed | Bounds form, search limits, empty result state, and desktop layout rendered; the form was not submitted |
+
+Outcome: checkpoint 2b is ready for human review. No external basemap, drawing
+plugin, live imagery request, or checkpoint 2c work was added.
 
 Use this format for future validation entries:
 
@@ -323,9 +357,16 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pytest tests/test_imagery.py
 uv run pytest
+cd frontend
+npm ci
+npm run dev
+npm run lint
+npm run test
+npm run typecheck
+npm run build
 ```
 
-Live imagery, frontend, live-data, and evaluation commands must be added only after
+Live imagery, later live-data, and evaluation commands must be added only after
 they exist and have been verified.
 
 ## Demonstration checklist
@@ -350,8 +391,14 @@ The integrated demonstration is not available yet. When implemented, verify:
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
 - D-007, D-009, and P-003 through P-006 are not accepted. D-005, D-006, D-008,
-  D-010 through D-012, and P-002 are accepted; D-006 resolves P-001.
-- External NAIP and rootfast behavior has not been verified.
+  D-010 through D-013, and P-002 are accepted; D-006 resolves P-001.
+- Live NAIP behavior is only partially verified. For bounds
+  `[-95.4115, 30.2165, -95.4105, 30.2175]`, an explicit `year` of 2024 returns
+  item `tx_m_3009553_ne_15_060_20241013`, while the same request without a year
+  returns `no_coverage`. Checkpoint 2c must reproduce and diagnose the difference.
+  If this is a catalog-query or selection defect, fix it with a deterministic
+  regression test; otherwise document the provider behavior and clarify the UI.
+  Live rootfast behavior has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
 - The current Woodloch candidate is slightly over the accepted search-area cap
   under the Milestone 1 projected measurement and must be reduced or replaced.
@@ -364,6 +411,9 @@ The integrated demonstration is not available yet. When implemented, verify:
   `POST /api/imagery/search` without exposing signed asset URLs.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
+- The production frontend build passes but reports a large-chunk warning because
+  MapLibre is bundled with this first UI slice. This is a performance follow-up,
+  not a functional or checkpoint-blocking failure.
 
 ## Audit log
 
@@ -479,7 +529,45 @@ The integrated demonstration is not available yet. When implemented, verify:
 ### 2026-12-07 — Checkpoint 2a accepted
 
 - Human review accepted the checkpoint 2a implementation and documentation.
-- Marked checkpoint 2a complete. Checkpoint 2b remains not started and requires
-  explicit authorization.
+- Marked checkpoint 2a complete. At that review point, checkpoint 2b had not
+  started; it was authorized later on 2026-12-07.
 - No live imagery request was run; checkpoint 2c still requires checkpoint 2b
   acceptance and an accepted pilot box.
+
+### 2026-12-07 — Checkpoint 2b ready for review
+
+- Recorded D-013 and created a locked npm frontend using the explicitly authorized
+  Vite, React, MapLibre, and TypeScript stack.
+- Added numeric bounding-box and optional-year inputs that call
+  `POST /api/imagery/search`, with client validation and loading, no-coverage,
+  invalid-input, and upstream-error states.
+- Drew the returned EPSG:4326 footprint on a provider-free MapLibre background and
+  displayed item id, acquisition time, source CRS, pixel dimensions, and band
+  order. No signed URL or provider detail is displayed.
+- Added eight deterministic mocked tests for UI states, request payloads, metadata,
+  credential-safe errors, and MapLibre source/layer setup.
+- Verified the idle page visually without submitting the form. No drawing plugin,
+  external basemap, live Planetary Computer request, raster fixture, backend
+  behavior change, or checkpoint 2c work was added.
+- Backend validation and frontend install, lint, tests, type-check, and build pass.
+  The existing upstream Pydantic warning and a non-failing MapLibre bundle-size
+  warning remain recorded above.
+- Stopped for human review. Checkpoint 2c still requires checkpoint 2b acceptance
+  and an accepted pilot box.
+
+### 2026-12-07 — Year-filter behavior observed during 2b review
+
+- A human-run request for bounds
+  `[-95.4115, 30.2165, -95.4105, 30.2175]` with `year: 2024` returned NAIP item
+  `tx_m_3009553_ne_15_060_20241013`; the frontend displayed the result when the
+  same year was entered.
+- The same frontend search with the optional year left blank returned
+  `no_coverage`, despite the known 2024 result. This also makes the current
+  "Most recent available" placeholder potentially misleading.
+- Checkpoint 2c must reproduce both requests and inspect the live catalog query and
+  item-selection behavior. If the yearless result is an implementation defect,
+  repair it and add a deterministic regression test in 2c. If it is upstream
+  behavior, document the limitation and update the UI guidance.
+- This observation does not change checkpoint 2b's mocked UI acceptance evidence.
+  Checkpoint 2c remains blocked on checkpoint 2b acceptance and an accepted pilot
+  box.

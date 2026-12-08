@@ -3,25 +3,28 @@
 Hell Strip Identifier is a local application designed to find likely narrow
 planting strips from aerial imagery and recommend suitable native plants.
 
-The current application can search Microsoft Planetary Computer for recent US
-NAIP imagery covering a small bounding box and return metadata about the clipped
-raster. Candidate-strip detection, plant recommendations, and the interactive map
-are not available yet.
+The current application lets you enter a small US bounding box, search Microsoft
+Planetary Computer for recent NAIP imagery, and inspect the requested footprint
+and clipped-raster metadata in a local web interface. Candidate-strip detection
+and plant recommendations are not available yet.
 
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/)
+- [Node.js](https://nodejs.org/) 22 or newer, including npm
 - An internet connection when searching for NAIP imagery
 
 ## Install and run
 
-From the repository root, install the locked dependencies:
+From the repository root, install the locked backend and frontend dependencies:
 
 ```bash
 uv sync --locked
+cd frontend
+npm ci
 ```
 
-Start the local API:
+Start the local API from the repository root:
 
 ```bash
 uv run hell-strip-planting
@@ -29,6 +32,18 @@ uv run hell-strip-planting
 
 The API is available at `http://127.0.0.1:8000`. Interactive documentation is
 available at `http://127.0.0.1:8000/docs`.
+
+In a second terminal, start the web interface:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`, enter the bounding-box coordinates and optional
+acquisition year, and select **Search NAIP imagery**. The local development server
+forwards API requests to the backend on port 8000. The map displays the returned
+footprint on a plain background; it does not contact an external basemap provider.
 
 ## Check that the application is running
 
@@ -42,7 +57,7 @@ Expected response:
 {"status":"ok"}
 ```
 
-## Search for imagery
+## Search through the API
 
 Send an EPSG:4326 bounding box in `[west, south, east, north]` order. The optional
 `year` field restricts results to imagery acquired during that year.
@@ -74,7 +89,7 @@ failures return a structured error response.
 
 - `src/hell_strip_planting/`: application code, API contracts, and imagery access.
 - `tests/`: automated tests and deterministic fixtures.
-- `frontend/`: interactive map application when it becomes available.
+- `frontend/`: Vite, React, TypeScript, and MapLibre web interface.
 - `data/ground_truth/`: reviewed evaluation data when it becomes available.
 - `Prompt.md`: product goals, requirements, and constraints.
 - `Plan.md`: implementation phases and acceptance criteria.

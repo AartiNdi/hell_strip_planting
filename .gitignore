@@ -52,6 +52,10 @@ coverage.xml
 .pytest_cache/
 cover/
 
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
 # Translations
 *.mo
 *.pot
