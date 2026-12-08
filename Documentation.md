@@ -7,11 +7,11 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 2 — NAIP imagery service; checkpoint 2c in review
+**Active milestone:** Milestone 2 complete; no Milestone 3 checkpoint authorized
 
-**Overall state:** Checkpoint 2c live smoke and validation are complete
+**Overall state:** Checkpoints 2a, 2b, and 2c are accepted
 
-**Next action:** Review checkpoint 2c. Do not start Milestone 3.
+**Next action:** Review and accept or revise D-007 before authorizing checkpoint 3a.
 
 ## Milestone status
 
@@ -21,8 +21,8 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 | 1 — API contracts | complete | Typed contracts, checked OpenAPI examples, capped bounds validation, and deterministic tests; required validation passes |  |
 | 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
 | 2b — Imagery UI | complete | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes |  |
-| 2c — Imagery live smoke | review | Accepted D-009 box returned and displayed bounded 2024 NAIP metadata with and without a year; required validation passes | Human review |
-| 3a — Detector backend | not started | No implementation evidence | Accept 2a |
+| 2c — Imagery live smoke | complete | Human-accepted live search, bounded clip, and browser smoke for D-009 with and without a year; required validation passes |  |
+| 3a — Detector backend | not started | No implementation evidence | Accept D-007 and explicitly authorize 3a |
 | 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
 | 3c — Pilot inspection | not started | No implementation evidence | Accept 3b and a pilot clip |
 | 4a — Plant backend | not started | No implementation evidence | Accept plant source, weights, and invasive source |
@@ -344,7 +344,7 @@ plugin, or checkpoint 2c work was added during its implementation.
 | `npm run typecheck` | passed | TypeScript reported no errors |
 | `npm run build` | passed with one bundle-size warning | Vite built the frontend; the MapLibre-containing JavaScript bundle remains 1,298.73 kB (365.95 kB gzip) |
 
-Outcome: checkpoint 2c is ready for human review. No product code, production
+Outcome: checkpoint 2c was accepted on 2026-12-07. No product code, production
 dependency, external basemap, downloaded raster, or Milestone 3 work was added.
 
 Use this format for future validation entries:
@@ -618,3 +618,11 @@ The integrated demonstration is not available yet. When implemented, verify:
   Pydantic deprecation and non-failing MapLibre bundle-size warnings remain.
 - Did not retain a raster, add dependencies, or begin Milestone 3. Stopped for
   human review.
+
+### 2026-12-07 — Checkpoint 2c accepted
+
+- Human review accepted the checkpoint 2c documentation and live-smoke evidence.
+- Marked checkpoint 2c and Milestone 2 complete; checkpoints 2a, 2b, and 2c are
+  all accepted.
+- Left Milestone 3 unstarted. Checkpoint 3a still requires acceptance of D-007 and
+  explicit human authorization.
