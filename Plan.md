@@ -126,7 +126,7 @@ service implementations depend on them.
 
 ## Milestone 2 — NAIP imagery service
 
-**Status:** in progress
+**Status:** complete
 **Related issue:** NAIP STAC client and tile fetch service
 
 ### Outcome
@@ -139,8 +139,7 @@ replaceable imagery interface, then let the UI inspect that result.
 - Approve any new geospatial production dependency before adding it.
 - Use the Vite, React, and MapLibre toolchain accepted in P-002. A different
   frontend framework or map library requires a new accepted decision.
-- Accept a pilot bounding box before checkpoint 2c. The candidate in
-  `Documentation.md` is not acceptance.
+- Use the pilot bounding box accepted in D-009 for checkpoint 2c.
 
 ### Checkpoint 2a — Imagery backend
 
