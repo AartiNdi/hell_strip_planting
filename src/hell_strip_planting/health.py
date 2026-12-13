@@ -7,7 +7,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from hell_strip_planting.contracts import (
-    AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
     AREA_SEARCH_REQUEST_EXAMPLE,
     AREA_SEARCH_RESPONSE_EXAMPLE,
     HEALTH_RESPONSE_EXAMPLE,
@@ -32,10 +31,15 @@ from hell_strip_planting.contracts import (
     PlantRecommendationsResponse,
     PolygonGeometry,
     SearchAreaTooLargeError,
-    enforce_search_area_cap,
+)
+from hell_strip_planting.detection import (
+    DetectionInputError,
+    Detector,
+    RasterHeuristicDetector,
 )
 from hell_strip_planting.imagery import (
     ImageryClipError,
+    ImageryResult,
     ImageryService,
     ImagerySigningError,
     ImageryUpstreamError,
@@ -135,15 +139,6 @@ UPSTREAM_FAILURE_RESPONSE = _error_response_documentation(
         }
     },
 )
-AREA_SEARCH_NOT_IMPLEMENTED_RESPONSE = _error_response_documentation(
-    "The contract is published before its owning service milestone is implemented.",
-    {
-        "not_implemented": {
-            "summary": "Contract-only endpoint",
-            "value": AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
-        }
-    },
-)
 PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_RESPONSE = _error_response_documentation(
     "The contract is published before its owning service milestone is implemented.",
     {
@@ -227,6 +222,46 @@ def get_imagery_service() -> ImageryService:
     )
 
 
+def get_detector() -> Detector:
+    """Build the replaceable raster-only baseline detector."""
+    return RasterHeuristicDetector()
+
+
+def _fetch_imagery(
+    service: ImageryService, request: AreaSearchRequest
+) -> ImageryResult:
+    """Fetch bounded imagery and normalize provider failures for API routes."""
+    try:
+        return service.fetch(request.bbox, request.year)
+    except NoImageryCoverageError as error:
+        raise _ApiContractError(
+            status_code=404,
+            code=ErrorCode.NO_COVERAGE,
+            message=str(error),
+        ) from error
+    except ImagerySigningError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="An upstream service could not complete the request.",
+            details={"stage": "signing"},
+        ) from error
+    except ImageryUpstreamError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="An upstream service could not complete the request.",
+            details={"stage": "catalog"},
+        ) from error
+    except ImageryClipError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="An upstream service could not complete the request.",
+            details={"stage": "clipping"},
+        ) from error
+
+
 @app.post(
     "/api/imagery/search",
     response_model=ImagerySearchResponse,
@@ -263,35 +298,7 @@ def search_imagery(
     service: Annotated[ImageryService, Depends(get_imagery_service)],
 ) -> ImagerySearchResponse:
     """Return safe metadata after bounded imagery selection and clipping."""
-    try:
-        result = service.fetch(request.bbox, request.year)
-    except NoImageryCoverageError as error:
-        raise _ApiContractError(
-            status_code=404,
-            code=ErrorCode.NO_COVERAGE,
-            message=str(error),
-        ) from error
-    except ImagerySigningError as error:
-        raise _ApiContractError(
-            status_code=502,
-            code=ErrorCode.UPSTREAM_FAILURE,
-            message="An upstream service could not complete the request.",
-            details={"stage": "signing"},
-        ) from error
-    except ImageryUpstreamError as error:
-        raise _ApiContractError(
-            status_code=502,
-            code=ErrorCode.UPSTREAM_FAILURE,
-            message="An upstream service could not complete the request.",
-            details={"stage": "catalog"},
-        ) from error
-    except ImageryClipError as error:
-        raise _ApiContractError(
-            status_code=502,
-            code=ErrorCode.UPSTREAM_FAILURE,
-            message="An upstream service could not complete the request.",
-            details={"stage": "clipping"},
-        ) from error
+    result = _fetch_imagery(service, request)
 
     bbox = request.bbox
     footprint = PolygonGeometry(
@@ -322,9 +329,9 @@ def search_imagery(
     summary="Search a bounded area for candidate hell strips",
     description=(
         "Validates EPSG:4326 bounds and enforces the accepted search-area cap in "
-        "the documented local projected CRS before any imagery work. The success "
-        "contract is available now; imagery metadata is available separately and "
-        "candidate detection arrives in a later checkpoint."
+        "the documented local projected CRS before imagery work, then applies the "
+        "raster-only baseline detector. Candidate geometry is returned in "
+        "EPSG:4326; confidence is a heuristic, not a calibrated probability."
     ),
     responses={
         200: {
@@ -342,7 +349,6 @@ def search_imagery(
         },
         404: NO_COVERAGE_RESPONSE,
         422: CLIENT_ERROR_RESPONSE,
-        501: AREA_SEARCH_NOT_IMPLEMENTED_RESPONSE,
         502: UPSTREAM_FAILURE_RESPONSE,
     },
 )
@@ -358,16 +364,20 @@ def search_area(
             }
         ),
     ],
+    imagery_service: Annotated[ImageryService, Depends(get_imagery_service)],
+    detector: Annotated[Detector, Depends(get_detector)],
 ) -> AreaSearchResponse:
-    """Validate the area contract, then stop at the unimplemented service boundary."""
-    enforce_search_area_cap(request.bbox)
-    raise _ApiContractError(
-        status_code=501,
-        code=ErrorCode.NOT_IMPLEMENTED,
-        message=(
-            "Area search is not implemented until the imagery and detection milestones."
-        ),
-    )
+    """Return raster-only candidate polygons for a bounded area."""
+    result = _fetch_imagery(imagery_service, request)
+    try:
+        return detector.detect(result.image)
+    except DetectionInputError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="The selected imagery could not be processed for detection.",
+            details={"stage": "detection"},
+        ) from error
 
 
 @app.get(

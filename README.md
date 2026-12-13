@@ -5,8 +5,9 @@ planting strips from aerial imagery and recommend suitable native plants.
 
 The current application lets you enter a small US bounding box, search Microsoft
 Planetary Computer for recent NAIP imagery, and inspect the requested footprint
-and clipped-raster metadata in a local web interface. Candidate-strip detection
-and plant recommendations are not available yet.
+and clipped-raster metadata in a local web interface. The backend can also return
+raster-only candidate-strip polygons. Candidate polygons are not displayed in the
+web interface yet, and plant recommendations are not available.
 
 ## Requirements
 
@@ -81,13 +82,30 @@ When matching imagery exists, the response includes:
 The API does not return the raster asset URL or its temporary signing credentials.
 It reads only the raster window needed for the requested area.
 
+To run the raster-only baseline detector for the same bounded area:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/areas/search \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "bbox": [-95.4115, 30.2165, -95.4105, 30.2175],
+    "year": 2024
+  }'
+```
+
+This response is an EPSG:4326 GeoJSON FeatureCollection. Each candidate includes
+projected area, estimated width, and a heuristic confidence score. The detector
+uses only raster vegetation and geometry signals; it does not confirm site type,
+property boundaries, right-of-way, or planting permission.
+
 Search boxes are limited to a 500-metre longest side and an area of 0.25 square
 kilometres. Invalid or oversized boxes, missing coverage, and upstream service
 failures return a structured error response.
 
 ## Project structure
 
-- `src/hell_strip_planting/`: application code, API contracts, and imagery access.
+- `src/hell_strip_planting/`: application code, API contracts, imagery access, and
+  raster-only detection.
 - `tests/`: automated tests and deterministic fixtures.
 - `frontend/`: Vite, React, TypeScript, and MapLibre web interface.
 - `data/ground_truth/`: reviewed evaluation data when it becomes available.

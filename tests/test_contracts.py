@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from hell_strip_planting.contracts import (
-    AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
     AREA_SEARCH_REQUEST_EXAMPLE,
     AREA_SEARCH_RESPONSE_EXAMPLE,
     HEALTH_RESPONSE_EXAMPLE,
@@ -32,13 +31,6 @@ from hell_strip_planting.contracts import (
 from hell_strip_planting.health import app
 
 client = TestClient(app)
-
-
-def test_valid_area_search_stops_at_service_boundary() -> None:
-    response = client.post("/api/areas/search", json=AREA_SEARCH_REQUEST_EXAMPLE)
-
-    assert response.status_code == 501
-    assert response.json() == AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE
 
 
 @pytest.mark.parametrize(
@@ -136,7 +128,6 @@ def test_published_examples_validate_against_contract_models() -> None:
         OVERSIZE_BOUNDS_ERROR_EXAMPLE,
         NO_COVERAGE_ERROR_EXAMPLE,
         UPSTREAM_FAILURE_ERROR_EXAMPLE,
-        AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
         PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
     ):
         ErrorResponse.model_validate(example)
@@ -195,16 +186,10 @@ def test_openapi_publishes_contracts_and_checked_examples() -> None:
         ]["value"]
         == AREA_SEARCH_RESPONSE_EXAMPLE
     )
-    for status in ("404", "422", "501", "502"):
+    for status in ("404", "422", "502"):
         assert search_responses[status]["content"]["application/json"]["schema"] == {
             "$ref": "#/components/schemas/ErrorResponse"
         }
-    assert (
-        search_responses["501"]["content"]["application/json"]["examples"][
-            "not_implemented"
-        ]["value"]
-        == AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE
-    )
 
     imagery_operation = paths["/api/imagery/search"]["post"]
     assert imagery_operation["responses"]["200"]["content"]["application/json"][
