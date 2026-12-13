@@ -184,7 +184,7 @@ replaceable imagery interface, then let the UI inspect that result.
 
 ## Milestone 3 — Baseline detection
 
-**Status:** not started  
+**Status:** in progress
 **Related issue:** Baseline hell-strip detection pipeline
 
 ### Outcome

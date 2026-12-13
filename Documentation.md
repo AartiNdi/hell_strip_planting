@@ -7,11 +7,11 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 2 complete; no Milestone 3 checkpoint authorized
+**Active milestone:** 3 — Baseline detection
 
-**Overall state:** Milestone 2 and D-007 are accepted; checkpoint 3a is not started
+**Overall state:** Checkpoint 3a is accepted and complete
 
-**Next action:** Explicitly authorize checkpoint 3a before implementation begins.
+**Next action:** Obtain explicit authorization for checkpoint 3b.
 
 ## Milestone status
 
@@ -22,8 +22,8 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 | 2a — Imagery backend | complete | Human-accepted replaceable NAIP catalog and clipping service, safe metadata API, recorded STAC JSON and synthetic raster tests; required validation passes |  |
 | 2b — Imagery UI | complete | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes |  |
 | 2c — Imagery live smoke | complete | Human-accepted live search, bounded clip, and browser smoke for D-009 with and without a year; required validation passes |  |
-| 3a — Detector backend | not started | D-007 raster-only detector boundary accepted | Explicitly authorize 3a |
-| 3b — Detection UI | not started | No implementation evidence | Accept 3a and 2b |
+| 3a — Detector backend | complete | Accepted after review; replaceable NDVI and geometry detector, working area-search API, and 10 deterministic tests |  |
+| 3b — Detection UI | not started | Checkpoints 2b and 3a are accepted | Obtain explicit authorization for 3b |
 | 3c — Pilot inspection | not started | No implementation evidence | Accept 3b and a pilot clip |
 | 4a — Plant backend | not started | No implementation evidence | Accept plant source, weights, and invasive source |
 | 4b — Recommendation UI | not started | No implementation evidence | Accept 4a |
@@ -351,6 +351,26 @@ plugin, or checkpoint 2c work was added during its implementation.
 Outcome: checkpoint 2c was accepted on 2026-12-07. No product code, production
 dependency, external basemap, downloaded raster, or Milestone 3 work was added.
 
+### 2026-12-07 — Checkpoint 3a
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Resolved 70 packages; checked 68 packages; no dependency changes |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 26 files already formatted |
+| `uv run pytest tests/test_detection.py` | passed | 10 synthetic detector and boundary tests passed without network access |
+| `uv run pytest` | passed with one upstream warning | 41 tests passed; `planetary-computer` emitted its existing Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues found in 14 source files |
+| `npm ci` | passed with one install-script notice | Installed and audited 248 packages; 0 vulnerabilities; optional `fsevents` install script was not approved or run |
+| `npm run lint` | passed | ESLint reported no issues |
+| `npm run test` | passed | 8 existing mocked frontend tests passed; checkpoint 3b was not started |
+| `npm run typecheck` | passed | TypeScript reported no errors |
+| `npm run build` | passed with one bundle-size warning | Vite built the unchanged frontend; the existing MapLibre bundle warning remains |
+
+Outcome: checkpoint 3a was accepted on 2026-12-13. No live imagery request,
+external vector reference data, new dependency, frontend detection work, or
+checkpoint 3b work was added.
+
 Use this format for future validation entries:
 
 ```text
@@ -376,9 +396,13 @@ curl http://127.0.0.1:8000/openapi.json
 curl -X POST http://127.0.0.1:8000/api/imagery/search \
   -H 'Content-Type: application/json' \
   -d '{"bbox":[-95.4115,30.2165,-95.4105,30.2175]}'
+curl -X POST http://127.0.0.1:8000/api/areas/search \
+  -H 'Content-Type: application/json' \
+  -d '{"bbox":[-95.4115,30.2165,-95.4105,30.2175],"year":2024}'
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest tests/test_imagery.py
+uv run pytest tests/test_detection.py
 uv run pytest
 cd frontend
 npm ci
@@ -425,11 +449,15 @@ The integrated demonstration is not available yet. When implemented, verify:
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
-  sidewalk.
-- The area-search and plant-recommendation success contracts remain
-  `501 not_implemented` stubs until their detection and plant-service checkpoints
-  are accepted. Checkpoint 2a exposes imagery metadata separately at
-  `POST /api/imagery/search` without exposing signed asset URLs.
+  sidewalk. The checkpoint 3a baseline segments NDVI vegetation and filters it by
+  area, width, and elongation; it does not yet infer vegetation between impervious
+  surfaces. Default thresholds are NDVI 0.2, area 2–2,500 m², width 0.5–15 m, and
+  elongation 1.5. Confidence is 70% NDVI strength and 30% elongation, capped from
+  0 to 1, and is not a calibrated probability.
+- The plant-recommendation success contract remains a `501 not_implemented` stub
+  until its service checkpoint is accepted. `POST /api/areas/search` now composes
+  bounded imagery and detection; `POST /api/imagery/search` remains the safe
+  metadata-only imagery endpoint.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
 - The production frontend build passes but reports a large-chunk warning because
@@ -638,3 +666,31 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Clarified that GeoJSON candidate polygons remain allowed as detector output.
 - Unblocked the D-007 gate for checkpoint 3a. Checkpoint 3a has not started and
   still requires explicit human authorization.
+
+### 2026-12-07 — Checkpoint 3a ready for review
+
+- Added a typed, replaceable detector protocol and configurable raster heuristic
+  implementation under `src/hell_strip_planting/detection/`.
+- Segmented vegetation with red/NIR NDVI, polygonized connected regions in the
+  raster CRS, and filtered candidates by projected area, minimum-rotated-rectangle
+  width, and elongation.
+- Defined confidence as a deterministic 70% NDVI-strength and 30% elongation
+  heuristic. It remains explicitly non-probabilistic.
+- Transformed accepted polygons to EPSG:4326 and returned them through the existing
+  typed GeoJSON contracts.
+- Replaced the area-search contract stub with imagery-plus-detector composition
+  through injected, replaceable boundaries. Signed imagery URLs remain internal.
+- Added 10 deterministic tests using synthetic arrays and test doubles for
+  polygon filtering, CRS conversion, projected measurements, confidence, empty and
+  degenerate input, configuration validation, and API composition.
+- Added no production dependency or external vector reference data, made no live
+  request, and did not start checkpoint 3b.
+- Backend and unchanged-frontend validation pass. The existing upstream Pydantic
+  deprecation and MapLibre bundle-size warnings remain.
+
+### 2026-12-13 — Checkpoint 3a accepted
+
+- Human review accepted the raster-only detector backend and its validation
+  evidence, including the network-free area-search API test. Marked 3a complete.
+- Checkpoint 3b awaits explicit authorization. Live pilot inspection and the
+  detection browser smoke test are scheduled for checkpoint 3c.

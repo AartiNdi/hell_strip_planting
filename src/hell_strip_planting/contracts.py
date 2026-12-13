@@ -123,15 +123,6 @@ UPSTREAM_FAILURE_ERROR_EXAMPLE: dict[str, Any] = {
         "details": {},
     }
 }
-AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE: dict[str, Any] = {
-    "error": {
-        "code": "not_implemented",
-        "message": (
-            "Area search is not implemented until the imagery and detection milestones."
-        ),
-        "details": {},
-    }
-}
 PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE: dict[str, Any] = {
     "error": {
         "code": "not_implemented",
@@ -398,7 +389,6 @@ class ErrorResponse(ContractModel):
                 OVERSIZE_BOUNDS_ERROR_EXAMPLE,
                 NO_COVERAGE_ERROR_EXAMPLE,
                 UPSTREAM_FAILURE_ERROR_EXAMPLE,
-                AREA_SEARCH_NOT_IMPLEMENTED_ERROR_EXAMPLE,
                 PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
             ]
         },
