@@ -1,7 +1,7 @@
 # Hell Strip Identifier
 
 Hell Strip Identifier is a local application designed to find likely narrow
-planting strips from aerial imagery and recommend suitable native plants.
+planting strips from aerial imagery and help users explore locally native plants.
 
 Enter a small US bounding box in the local web interface to find candidate
 planting strips or inspect the available NAIP imagery from Microsoft Planetary
@@ -11,7 +11,7 @@ Computer.
 
 - [uv](https://docs.astral.sh/uv/)
 - [Node.js](https://nodejs.org/) 22 or newer, including npm
-- An internet connection when searching for NAIP imagery
+- An internet connection when searching for NAIP imagery or plant recommendations
 
 ## Install and run
 
@@ -52,7 +52,7 @@ acquisition year. The local development server forwards API requests to port 800
 
 The detector estimates candidates from vegetation and shape in the raster.
 Verify sidewalks, curbs, and planting suitability on site. Plant recommendations
-are not available yet.
+are currently available through the API for locations in Texas.
 
 ## Check that the application is running
 
@@ -116,10 +116,34 @@ Search boxes are limited to a 500-metre longest side and an area of 0.25 square
 kilometres. Invalid or oversized boxes, missing coverage, and upstream service
 failures return a structured error response.
 
+## Explore native plants through the API
+
+Use the selected strip's longitude and latitude in EPSG:4326. For example, to
+explore the plants native to Montgomery County, Texas:
+
+```bash
+curl 'http://127.0.0.1:8000/api/strips/strip-001/plants?longitude=-95.411&latitude=30.217&limit=10'
+```
+
+The response includes the county, approximate county-level hardiness zone when
+available, and plants checked against the Texas Department of Agriculture and
+Texas Invasive Species Institute lists. Plants are ordered alphabetically by
+scientific name. Available characteristics, missing attributes and source
+references accompany each result.
+
+The page size (`limit`) is 1–20 native taxa examined, with a default of 10.
+Screening may return fewer plants or an empty page. Use the returned `next_offset`
+as the `offset` query parameter to continue until `next_offset` is `null`.
+`source_total` is the county catalogue count before screening.
+
+Plant recommendations currently cover Texas only. The lists provide evidence
+that plants are locally native and absent from the checked invasive lists. Review
+the available attributes and actual site conditions before choosing plants.
+
 ## Project structure
 
-- `src/hell_strip_planting/`: application code, API contracts, imagery access, and
-  raster-only detection.
+- `src/hell_strip_planting/`: application code, API contracts, imagery access,
+  raster-only detection, and native-plant recommendations.
 - `tests/`: automated tests and deterministic fixtures.
 - `frontend/`: Vite, React, TypeScript, and MapLibre web interface.
 - `data/ground_truth/`: reviewed evaluation data when it becomes available.

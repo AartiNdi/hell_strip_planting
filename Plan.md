@@ -245,32 +245,48 @@ parcel source.
 
 ## Milestone 4 — Plant recommendations
 
-**Status:** not started  
+**Status:** 4a accepted and complete; 4b awaiting authorization
+
 **Related issue:** Plant recommendation engine using rootfast
 
 ### Outcome
 
-Return explainable native-plant recommendations for a selected candidate and display
-them in the frontend.
+Return location-based native-plant recommendations for a selected candidate and
+display available plant attributes in the frontend. Weighted suitability ranking
+is deferred under P-004. Results are ordered alphabetically by scientific name
+for consistent browsing.
 
 ### Human gates
 
 - Accept the plant-data source before checkpoint 4a.
-- Accept ranking weights and the invasive-species source before checkpoint 4a.
-  The provisional table in `Documentation.md` is not acceptance.
+- Accept the invasive-species sources before checkpoint 4a.
+- The US Census Geocoder is accepted for county identification in checkpoint 4a.
+- P-004 is deferred and does not block implementation of this baseline.
 
 ### Checkpoint 4a — Plant backend
 
 - Isolate the external client behind an interface.
-- Tests cover ranking, missing data, fail-closed native and invasive filters, and
-  caching with fixtures. They do not call the network.
-- Each result includes provenance and the attributes used to rank it.
+- Resolve the selected candidate's location and require county-level native
+  status and successful invasive-species checks against both accepted sources.
+- Return available plant attributes, including height, shade tolerance, growth
+  habit, drought tolerance, mature width and pollinator value where documented.
+  Clearly identify missing attributes without excluding otherwise eligible plants.
+- Update the existing recommendation API contract, OpenAPI examples and contract
+  tests to reflect unranked results and descriptive plant attributes.
+- Tests cover eligibility, alphabetical ordering, missing data, fail-closed
+  native and invasive filters, and caching with fixtures. They do not call the
+  network.
+- Each result includes provenance and the available plant attributes.
 - Stop for review.
 
 ### Checkpoint 4b — Recommendation UI
 
-- Selecting a candidate requests and displays ranked plants.
-- The UI shows the ranking attributes that were used.
+- Selecting a candidate requests and displays eligible plants alphabetically,
+  passing the selected candidate's longitude and latitude to the API.
+- Support additional pages using `next_offset`, including screened pages with no
+  eligible results when further source taxa remain.
+- The UI shows available attributes, identifies missing information and explains
+  that suitability for the particular planting strip has not been assessed.
 - Empty, partial, and upstream-error responses are visible.
 - Tests use mocked API responses.
 - Stop for review.
@@ -278,14 +294,17 @@ them in the frontend.
 ### Checkpoint 4c — Live plant smoke
 
 - Query the accepted source for the accepted Texas pilot location.
-- Record the date and whether the returned plants are plausible.
+- Record the date, eligibility checks, attribute coverage and whether the returned
+  plants are plausible for the location.
 - Complete a browser smoke test from a selected polygon through visible
   recommendations.
 
 ### Acceptance criteria
 
 - 4a, 4b, and 4c are each reviewed.
-- No recommendation depends on an unapproved weight or an invented invasive list.
+- Recommendations pass native and invasive-species eligibility checks, include
+  available attributes and provenance, and have no suitability scores or weights.
+- Missing attributes and the limits of location-based recommendations are visible.
 
 ### Validation
 

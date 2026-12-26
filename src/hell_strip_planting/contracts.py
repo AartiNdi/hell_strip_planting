@@ -72,19 +72,58 @@ IMAGERY_SEARCH_RESPONSE_EXAMPLE: dict[str, Any] = {
 }
 PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE: dict[str, Any] = {
     "strip_id": "strip-001",
+    "location": {
+        "county_fips": "48339",
+        "county_name": "Montgomery County",
+        "state_code": "TX",
+        "provenance": [
+            {
+                "source_name": "US Census Geocoder",
+                "source_record_id": "48339",
+                "source_url": "https://geocoding.geo.census.gov/geocoder/",
+                "outcome": "county_resolved",
+            }
+        ],
+    },
+    "source_total": 2,
+    "offset": 0,
+    "next_offset": 1,
+    "omissions": {"native_status": 0, "invasive_status": 0, "identity": 0},
     "recommendations": [
         {
-            "common_name": "Texas bluebonnet",
-            "scientific_name": "Lupinus texensis",
-            "ranking_attributes": {
-                "native_status": "native",
-                "invasive_status": "not listed by accepted source",
+            "common_name": "winter bentgrass",
+            "scientific_name": "Agrostis hyemalis (Walter) Britton, Sterns & Poggenb.",
+            "native_status": "native",
+            "invasive_status": "not_listed_in_checked_sources",
+            "attributes": {
+                "mature_height_m": 1.0668,
+                "shade_tolerance": "Medium",
+                "drought_tolerance": "Low",
+                "growth_habits": ["Graminoid"],
+                "growth_form": "Bunch",
             },
+            "missing_attributes": ["mature_width_m", "pollinator_value"],
             "provenance": [
                 {
-                    "source_name": "Example approved plant source",
-                    "source_record_id": "example-plant-001",
-                }
+                    "source_name": "Rootfast (USDA PLANTS)",
+                    "source_record_id": "AGHY",
+                    "source_url": "https://api.rootfast.org/v1/plants/AGHY",
+                    "outcome": "county_native",
+                },
+                {
+                    "source_name": "Rootfast (USDA PLANTS)",
+                    "source_record_id": "AGHY",
+                    "source_url": "https://api.rootfast.org/v1/plants/AGHY/synonyms",
+                    "outcome": "synonyms_checked",
+                },
+                {
+                    "source_name": "Texas Department of Agriculture",
+                    "outcome": "not_listed",
+                },
+                {
+                    "source_name": "Texas Invasive Species Institute",
+                    "outcome": "not_listed",
+                },
             ],
         }
     ],
@@ -123,14 +162,11 @@ UPSTREAM_FAILURE_ERROR_EXAMPLE: dict[str, Any] = {
         "details": {},
     }
 }
-PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE: dict[str, Any] = {
+PLANT_NO_COVERAGE_ERROR_EXAMPLE: dict[str, Any] = {
     "error": {
-        "code": "not_implemented",
-        "message": (
-            "Plant recommendations are not implemented until the plant "
-            "recommendation milestone."
-        ),
-        "details": {"strip_id": "strip-001"},
+        "code": "no_coverage",
+        "message": "Plant recommendations currently cover Texas counties only.",
+        "details": {},
     }
 }
 
@@ -349,25 +385,67 @@ class PlantProvenance(ContractModel):
         default=None,
         description="Public source URL when the accepted provider supplies one.",
     )
+    outcome: Literal[
+        "county_resolved",
+        "county_native",
+        "synonyms_checked",
+        "not_listed",
+        "county_centroid_zone",
+        "unavailable",
+    ]
+
+
+class PlantLocation(ContractModel):
+    """County context for the selected location."""
+
+    county_fips: str = Field(pattern=r"^48\d{3}$")
+    county_name: str = Field(min_length=1)
+    state_code: Literal["TX"] = "TX"
+    hardiness_zone: str | None = Field(
+        default=None,
+        description="Approximate USDA zone at the county centroid, when available.",
+    )
+    provenance: Annotated[list[PlantProvenance], Field(min_length=1)]
+
+
+class PlantAttributes(ContractModel):
+    """Descriptive source attributes; null means unavailable."""
+
+    mature_height_m: float | None = Field(default=None, gt=0)
+    shade_tolerance: str | None = None
+    drought_tolerance: str | None = None
+    growth_habits: list[str] | None = None
+    growth_form: str | None = None
+    mature_width_m: float | None = Field(default=None, gt=0)
+    pollinator_value: str | None = None
 
 
 class PlantRecommendation(ContractModel):
     """Provider-neutral plant recommendation contract."""
 
-    common_name: str = Field(min_length=1)
+    common_name: str | None = Field(default=None, min_length=1)
     scientific_name: str = Field(min_length=1)
-    ranking_attributes: dict[str, ContractScalar] = Field(
-        min_length=1,
-        description=(
-            "Accepted ranking inputs and their source values. Recommendation list "
-            "order represents rank; weights are not part of this transport contract."
-        ),
+    native_status: Literal["native"] = "native"
+    invasive_status: Literal["not_listed_in_checked_sources"] = (
+        "not_listed_in_checked_sources"
+    )
+    attributes: PlantAttributes
+    missing_attributes: list[str] = Field(
+        description="Names of unavailable descriptive attributes."
     )
     provenance: Annotated[list[PlantProvenance], Field(min_length=1)]
 
 
+class PlantOmissions(ContractModel):
+    """Taxa omitted from the evaluated source page."""
+
+    native_status: int = Field(default=0, ge=0)
+    invasive_status: int = Field(default=0, ge=0)
+    identity: int = Field(default=0, ge=0)
+
+
 class PlantRecommendationsResponse(ContractModel):
-    """Ranked plant recommendations for a selected strip."""
+    """Eligible locally native plants for a selected strip, without ranking."""
 
     model_config = ConfigDict(
         extra="forbid",
@@ -375,8 +453,15 @@ class PlantRecommendationsResponse(ContractModel):
     )
 
     strip_id: str = Field(min_length=1)
+    location: PlantLocation
+    source_total: int = Field(ge=0, description="Native taxon count before screening.")
+    offset: int = Field(ge=0, description="Starting offset in the source catalogue.")
+    next_offset: int | None = Field(
+        ge=0, description="Next source offset, or null when all taxa were examined."
+    )
+    omissions: PlantOmissions
     recommendations: list[PlantRecommendation] = Field(
-        description="Recommendations in descending rank order."
+        description="Eligible plants ordered alphabetically by scientific name."
     )
 
 
@@ -409,7 +494,7 @@ class ErrorResponse(ContractModel):
                 OVERSIZE_BOUNDS_ERROR_EXAMPLE,
                 NO_COVERAGE_ERROR_EXAMPLE,
                 UPSTREAM_FAILURE_ERROR_EXAMPLE,
-                PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+                PLANT_NO_COVERAGE_ERROR_EXAMPLE,
             ]
         },
     )

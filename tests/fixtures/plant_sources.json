@@ -1,0 +1,43 @@
+{
+  "census": {
+    "result": {"geographies": {"Counties": [{"GEOID": "48339", "NAME": "Montgomery County"}]}}
+  },
+  "hardiness": {
+    "county": {"county_fips": "48339", "county_name": "Montgomery", "state_code": "TX"},
+    "zone": {"zone_code": "9a"}
+  },
+  "county_page": {
+    "county": {"county_fips": "48339", "county_name": "Montgomery", "state_code": "TX"},
+    "count": 3,
+    "total": 3,
+    "paging": {"limit": 10, "offset": 0, "has_more": false},
+    "sort": "sci",
+    "plants": [
+      {"usda_symbol": "ALCA3", "scientific_name": "Allium canadense L.", "common_name": "meadow garlic", "nativity": "Native"},
+      {"usda_symbol": "AGHY", "scientific_name": "Agrostis hyemalis (Walter) Britton, Sterns & Poggenb.", "common_name": "winter bentgrass", "nativity": "Native"},
+      {"usda_symbol": "ACRU", "scientific_name": "Acer rubrum L.", "common_name": "red maple", "nativity": "Native"}
+    ]
+  },
+  "details": {
+    "AGHY": {
+      "plant": {"usda_symbol": "AGHY", "scientific_name": "Agrostis hyemalis (Walter) Britton, Sterns & Poggenb.", "common_name": "winter bentgrass"},
+      "growth_habits": ["Graminoid"],
+      "characteristics": {"height_mature_ft": 3.5, "shade_tolerance": "Medium", "drought_tolerance": "Low", "growth_form": "Bunch", "vegetative_spread_rate": "Moderate"},
+      "counties": [{"county_fips": "48339", "county_name": "Montgomery", "state_code": "TX", "nativity": "Native"}]
+    },
+    "ALCA3": {
+      "plant": {"usda_symbol": "ALCA3", "scientific_name": "Allium canadense L.", "common_name": "meadow garlic"},
+      "growth_habits": ["Forb/herb"],
+      "characteristics": null,
+      "counties": [{"county_fips": "48339", "county_name": "Montgomery", "state_code": "TX", "nativity": "Native"}]
+    },
+    "ACRU": {
+      "plant": {"usda_symbol": "ACRU", "scientific_name": "Acer rubrum L.", "common_name": "red maple"},
+      "growth_habits": ["Tree"],
+      "characteristics": {"height_mature_ft": 68, "shade_tolerance": "Medium", "drought_tolerance": "Medium", "growth_form": "Single Stem"},
+      "counties": [{"county_fips": "48339", "county_name": "Montgomery", "state_code": "TX", "nativity": "Native"}]
+    }
+  },
+  "tda_page": "<html><p>Figure: 4 TAC §19.300(a). <a href=\"/list.pdf\"><span>(Click Here to view the list)</span></a></p></html>",
+  "tisi_page": "<html><h2>Invasive Plants</h2><p><a href=\"plants/lantana.html\">Lantana (Lantana camara)</a></p><p><a href=\"plants/saltcedar.html\"><span>Saltcedar Tree (Tamarix spp.)</span></a></p><h3><a href=\"invasive.html\">← Back to Invasive Species Database</a></h3></html>"
+}
