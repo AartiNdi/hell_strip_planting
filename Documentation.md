@@ -9,9 +9,10 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 **Active milestone:** 3 — Baseline detection
 
-**Overall state:** Checkpoint 3a is accepted and complete
+**Overall state:** Checkpoint 3b is accepted and complete
 
-**Next action:** Obtain explicit authorization for checkpoint 3b.
+**Next action:** Obtain explicit authorization for checkpoint 3c, including the
+NAIP imagery preview and candidate overlay.
 
 ## Milestone status
 
@@ -23,8 +24,8 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 | 2b — Imagery UI | complete | Bounding-box UI, provider-free MapLibre footprint, metadata and error states, and 8 deterministic tests; required validation passes |  |
 | 2c — Imagery live smoke | complete | Human-accepted live search, bounded clip, and browser smoke for D-009 with and without a year; required validation passes |  |
 | 3a — Detector backend | complete | Accepted after review; replaceable NDVI and geometry detector, working area-search API, and 10 deterministic tests |  |
-| 3b — Detection UI | not started | Checkpoints 2b and 3a are accepted | Obtain explicit authorization for 3b |
-| 3c — Pilot inspection | not started | No implementation evidence | Accept 3b and a pilot clip |
+| 3b — Detection UI | complete | Human-accepted candidate search, selectable MapLibre polygons, fixture-based UI tests, and browser-verified rendering |  |
+| 3c — Pilot inspection | not started | Checkpoint 3b and D-009 pilot box accepted; imagery overlay scope recorded in `Plan.md` | Explicitly authorize 3c |
 | 4a — Plant backend | not started | No implementation evidence | Accept plant source, weights, and invasive source |
 | 4b — Recommendation UI | not started | No implementation evidence | Accept 4a |
 | 4c — Plant live smoke | not started | No implementation evidence | Accept 4b |
@@ -371,6 +372,45 @@ Outcome: checkpoint 3a was accepted on 2026-12-13. No live imagery request,
 external vector reference data, new dependency, frontend detection work, or
 checkpoint 3b work was added.
 
+### 2026-12-25 — Checkpoint 3b
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Resolved 70 packages and checked 68 packages |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 26 files already formatted |
+| `uv run pytest` | passed with existing warning | All 41 backend tests passed. The Planetary Computer dependency emitted its Pydantic deprecation warning. |
+| `uv run mypy src tests` | passed | No issues in 14 source files |
+| `uv run --no-sync npm ci --offline --ignore-scripts` | passed | Installed 248 packages from the cache |
+| `uv run npm run lint` | passed | ESLint reported no issues |
+| `uv run npm run test` | passed | 14 tests, including fixture-based detection requests, loading, empty, error, retry, overlay, and selection coverage |
+| `uv run npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run npm run build` | passed with existing warning | Vite built the production bundle and reported the chunk-size warning (1,302.19 kB JavaScript, 366.94 kB gzip) |
+
+Outcome: checkpoint 3b is ready for review. Validation ran in the original project
+on branch `milestone3b`. Live pilot inspection and the end-to-end detection
+browser smoke test are scheduled for checkpoint 3c.
+
+### 2026-12-25 — Checkpoint 3b map rendering repair
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | 70 packages resolved, 68 checked |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 26 files already formatted |
+| `uv run pytest` | passed with existing warning | 41 tests passed; existing Planetary Computer Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues in 14 source files |
+| `uv run --no-sync npm ci --offline --ignore-scripts` | passed | 248 packages installed from cache; audit reported zero vulnerabilities |
+| `uv run npm run lint` | passed | ESLint reported no issues |
+| `uv run npm run test` | passed | 14 tests passed, including explicit worker setup before map construction and selection before layer initialization |
+| `uv run npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run npm run build` | passed with existing warning | Vite emitted a separate 524.31 kB MapLibre worker; main bundle 1,302.26 kB (367.00 kB gzip) |
+| Browser verification at `http://127.0.0.1:5173/` | passed | Existing user-run D-009 response (5 candidates, acquisition year blank) rendered an orange boundary and green polygons. Selecting strip-003 from the list and directly on the map highlighted it purple and displayed its metrics. Clicking the map background cleared the selection. |
+
+Outcome: the reported blank map was resolved. The browser verification reused
+the already-returned detection result after Vite hot reloaded the repair.
+The human accepted checkpoint 3b on 2026-12-25.
+
 Use this format for future validation entries:
 
 ```text
@@ -694,3 +734,59 @@ The integrated demonstration is not available yet. When implemented, verify:
   evidence, including the network-free area-search API test. Marked 3a complete.
 - Checkpoint 3b awaits explicit authorization. Live pilot inspection and the
   detection browser smoke test are scheduled for checkpoint 3c.
+
+### 2026-12-25 — Checkpoint 3b ready for review
+
+- Restored the detection UI in the original project after the earlier temporary
+  checkout was cleared and the human created branch `milestone3b`.
+- Added a **Find candidate strips** action that sends the submitted bounds and
+  optional acquisition year to `POST /api/areas/search`. The imagery search
+  remains available as a separate action.
+- Drew the returned GeoJSON on the existing provider-free MapLibre map. Map
+  selection and keyboard-accessible candidate buttons show area, estimated width,
+  and the heuristic confidence score, with an explanation of the raster-only
+  limitation. An empty result has its own message.
+- Preserved API candidate identifiers in the map's rendered feature properties
+  for selection and highlighting.
+- Verified both search paths and candidate selection using GeoJSON fixtures and
+  mocked requests. All backend and frontend checks passed in the project folder.
+  Checkpoint 3c requires 3b review and authorization.
+
+### 2026-12-25 — Checkpoint 3b browser rendering repaired
+
+- Human review revealed a blank map despite a successful five-candidate response.
+  Browser logs reported failure to load the MapLibre worker and an attempt to
+  apply a filter before its layer existed.
+- Configured MapLibre with the worker URL resolved by Vite for both development
+  and production builds. Initialized sources and layers when the style loaded,
+  then applied the latest candidate selection after its layer existed.
+- Strengthened the mocked map test to check worker configuration before map
+  construction and reject filters applied to missing layers.
+- Visually verified the orange search boundary, green polygons, purple selection,
+  and selection clearing using the existing user-run response for D-009. The
+  selected strip-003 showed 121.68 m² area, 12.362 m estimated width, and 0.075526
+  heuristic confidence. Browser logs were clear after the repair.
+- All recorded backend and frontend validation passed. The Pydantic deprecation
+  and Vite chunk-size warnings remain. Checkpoint 3b awaits human review, with
+  pilot quality inspection reserved for 3c.
+
+### 2026-12-25 — Checkpoint 3c imagery overlay scope
+
+- The human requested actual NAIP imagery beneath the candidate polygons to
+  support visual inspection of detector results. Added the bounded RGB preview,
+  georeferenced overlay, layer visibility controls, deterministic checks, and
+  browser acceptance criteria to `Plan.md`.
+- The preview must come from the same clipped raster used for candidate
+  detection, preserving acquisition and spatial alignment. Existing data-access,
+  credential, dependency, and raster retention constraints still apply.
+- Checkpoint 3b remains in review. Checkpoint 3c requires separate implementation
+  authorization.
+
+### 2026-12-25 — Checkpoint 3b accepted
+
+- Human review accepted the detection UI and MapLibre rendering repair, including
+  the fixture-based validation and verified browser selection.
+- Marked checkpoint 3b complete. Milestone 3 remains in progress pending
+  checkpoint 3c, which now includes the NAIP imagery preview and candidate overlay
+  for the accepted D-009 pilot box.
+- Checkpoint 3c awaits explicit implementation authorization.
