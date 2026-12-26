@@ -3,11 +3,9 @@
 Hell Strip Identifier is a local application designed to find likely narrow
 planting strips from aerial imagery and recommend suitable native plants.
 
-The current application lets you enter a small US bounding box, search Microsoft
-Planetary Computer for recent NAIP imagery, and inspect the requested footprint
-and clipped-raster metadata in a local web interface. The backend can also return
-raster-only candidate-strip polygons. Candidate polygons are not displayed in the
-web interface yet, and plant recommendations are not available.
+Enter a small US bounding box in the local web interface to find candidate
+planting strips or inspect the available NAIP imagery from Microsoft Planetary
+Computer.
 
 ## Requirements
 
@@ -41,10 +39,18 @@ cd frontend
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`, enter the bounding-box coordinates and optional
-acquisition year, and select **Search NAIP imagery**. The local development server
-forwards API requests to the backend on port 8000. The map displays the returned
-footprint on a plain background; it does not contact an external basemap provider.
+Open `http://127.0.0.1:5173` and enter the bounding-box coordinates and an optional
+acquisition year. The local development server forwards API requests to port 8000.
+
+- Choose **Find candidate strips** to draw candidate polygons over the search
+  bounds. Select a polygon on the map or choose its ID from the list to inspect its
+  area, estimated width, and heuristic confidence on a 0–1 scale.
+- Choose **Search NAIP imagery** to inspect the footprint and clipped-raster
+  metadata. Both views use a plain map background.
+
+The detector estimates candidates from vegetation and shape in the raster.
+Verify sidewalks, curbs, and planting suitability on site. Plant recommendations
+are not available yet.
 
 ## Check that the application is running
 

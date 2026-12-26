@@ -2,19 +2,27 @@ import { act, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FootprintMap } from "./FootprintMap";
+import { candidateFixture } from "./test/detectionFixture";
 
 const mocks = vi.hoisted(() => {
-  const state: { loadHandler?: () => void; loaded: boolean } = {
-    loaded: false,
-  };
+  type ClickHandler = (event: { point: [number, number] }) => void;
+  const styleLoadHandlers = new Set<() => void>();
+  const clickHandlers = new Set<ClickHandler>();
+  const layerIds = new Set<string>();
   const map = {
-    once: vi.fn((_event: string, handler: () => void) => {
-      state.loadHandler = handler;
+    once: vi.fn((event: string, handler: () => void) => {
+      if (event === "style.load") styleLoadHandlers.add(handler);
     }),
-    loaded: vi.fn(() => state.loaded),
-    getSource: vi.fn(() => undefined),
+    on: vi.fn((event: string, handler: ClickHandler) => {
+      if (event === "click") clickHandlers.add(handler);
+    }),
+    getLayer: vi.fn((id: string) => layerIds.has(id)),
     addSource: vi.fn(),
-    addLayer: vi.fn(),
+    addLayer: vi.fn((layer: { id: string }) => layerIds.add(layer.id)),
+    queryRenderedFeatures: vi.fn<() => { properties: { candidate_id: string } }[]>(),
+    setFilter: vi.fn((id: string) => {
+      if (!layerIds.has(id)) throw new Error(`Layer ${id} does not exist`);
+    }),
     fitBounds: vi.fn(),
     remove: vi.fn(),
   };
@@ -22,11 +30,15 @@ const mocks = vi.hoisted(() => {
     void options;
     return map;
   });
-  return { MapConstructor, map, state };
+  return { MapConstructor, map, styleLoadHandlers, clickHandlers, layerIds, setWorkerUrl: vi.fn() };
 });
 
 vi.mock("maplibre-gl", () => ({
   Map: mocks.MapConstructor,
+  setWorkerUrl: mocks.setWorkerUrl,
+}));
+vi.mock("maplibre-gl/dist/maplibre-gl-worker.mjs?url", () => ({
+  default: "/assets/maplibre-gl-worker.mjs",
 }));
 
 const footprint = {
@@ -43,8 +55,9 @@ const footprint = {
 };
 
 beforeEach(() => {
-  mocks.state.loadHandler = undefined;
-  mocks.state.loaded = false;
+  mocks.styleLoadHandlers.clear();
+  mocks.clickHandlers.clear();
+  mocks.layerIds.clear();
   vi.clearAllMocks();
 });
 
@@ -52,6 +65,10 @@ describe("FootprintMap", () => {
   it("uses a provider-free style and draws the returned footprint", () => {
     const view = render(<FootprintMap footprint={footprint} />);
 
+    expect(mocks.setWorkerUrl).toHaveBeenCalledWith("/assets/maplibre-gl-worker.mjs");
+    expect(mocks.setWorkerUrl.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.MapConstructor.mock.invocationCallOrder[0],
+    );
     const options = mocks.MapConstructor.mock.calls[0][0] as {
       style: { sources: object; layers: object[] };
     };
@@ -61,8 +78,7 @@ describe("FootprintMap", () => {
     ]);
 
     act(() => {
-      mocks.state.loaded = true;
-      mocks.state.loadHandler?.();
+      mocks.styleLoadHandlers.forEach((handler) => handler());
     });
 
     expect(mocks.map.addSource).toHaveBeenCalledWith(
@@ -80,5 +96,55 @@ describe("FootprintMap", () => {
 
     view.unmount();
     expect(mocks.map.remove).toHaveBeenCalled();
+  });
+
+  it("draws the GeoJSON, selects clicked candidates, and updates highlighting without refitting", () => {
+    const onCandidateSelect = vi.fn();
+    const props = { footprint, candidates: candidateFixture, onCandidateSelect };
+    const view = render(<FootprintMap {...props} selectedId={null} />);
+
+    // A list selection can arrive before the map's style has loaded.
+    view.rerender(<FootprintMap {...props} selectedId="strip-001" />);
+    expect(mocks.map.setFilter).not.toHaveBeenCalled();
+    act(() => mocks.styleLoadHandlers.forEach((handler) => handler()));
+
+    expect(mocks.map.addSource).toHaveBeenCalledWith("strip-candidates", {
+      type: "geojson",
+      data: {
+        type: "FeatureCollection",
+        features: candidateFixture.features.map((candidate) => ({
+          ...candidate,
+          properties: { ...candidate.properties, candidate_id: candidate.id },
+        })),
+      },
+    });
+    expect(mocks.map.addLayer).toHaveBeenCalledWith(expect.objectContaining({
+      id: "strip-candidates-fill", type: "fill", source: "strip-candidates",
+    }));
+    expect(mocks.map.setFilter).toHaveBeenLastCalledWith(
+      "strip-candidate-selected", ["==", ["get", "candidate_id"], "strip-001"],
+    );
+
+    mocks.map.queryRenderedFeatures.mockReturnValueOnce([{ properties: { candidate_id: "strip-002" } }]);
+    act(() => mocks.clickHandlers.forEach((handler) => handler({ point: [10, 20] })));
+    expect(mocks.map.queryRenderedFeatures).toHaveBeenCalledWith(
+      [10, 20], { layers: ["strip-candidates-fill"] },
+    );
+    expect(onCandidateSelect).toHaveBeenLastCalledWith("strip-002");
+
+    view.rerender(<FootprintMap {...props} selectedId="strip-002" />);
+    expect(mocks.map.setFilter).toHaveBeenLastCalledWith(
+      "strip-candidate-selected", ["==", ["get", "candidate_id"], "strip-002"],
+    );
+    expect(mocks.MapConstructor).toHaveBeenCalledTimes(1);
+    expect(mocks.map.fitBounds).toHaveBeenCalledTimes(1);
+
+    mocks.map.queryRenderedFeatures.mockReturnValueOnce([]);
+    act(() => mocks.clickHandlers.forEach((handler) => handler({ point: [0, 0] })));
+    expect(onCandidateSelect).toHaveBeenLastCalledWith(null);
+    view.rerender(<FootprintMap {...props} selectedId={null} />);
+    expect(mocks.map.setFilter).toHaveBeenLastCalledWith(
+      "strip-candidate-selected", ["==", ["get", "candidate_id"], ""],
+    );
   });
 });

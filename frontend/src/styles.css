@@ -184,20 +184,11 @@ h1 {
   letter-spacing: -0.025em;
 }
 
-.panel-heading p:not(.step) {
+.panel-heading p {
   margin-bottom: 0;
   color: #718078;
   font-size: 0.86rem;
   line-height: 1.5;
-}
-
-.step {
-  flex: 0 0 auto;
-  margin: 2px 0 0;
-  color: #d45f32;
-  font-size: 0.69rem;
-  font-weight: 850;
-  letter-spacing: 0.12em;
 }
 
 .coordinate-grid {
@@ -279,6 +270,21 @@ button:disabled {
   opacity: 0.68;
 }
 
+.search-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.secondary-button {
+  border: 1px solid #c5cec7;
+  color: #1f5947;
+  background: #fffefb;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #e4f1e7;
+}
+
 .form-note {
   margin: 12px 0 0;
   color: #7c8881;
@@ -347,6 +353,7 @@ button:disabled {
 }
 
 .empty-state--invalid-input,
+.empty-state--detection-error,
 .empty-state--upstream-error {
   border-color: rgba(195, 84, 52, 0.38);
   background: rgba(212, 95, 50, 0.035);
@@ -376,6 +383,8 @@ button:disabled {
   right: 10px;
   bottom: 10px;
   z-index: 1;
+  max-width: calc(100% - 20px);
+  pointer-events: none;
   margin: 0;
   padding: 7px 9px;
   border: 1px solid rgba(24, 52, 43, 0.14);
@@ -393,6 +402,43 @@ button:disabled {
   border: 1px solid #d6ddd7;
   border-radius: 14px;
   background: #fffefb;
+}
+
+.candidate-note {
+  margin: 0;
+  color: #53675f;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.candidate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 11rem;
+  overflow-y: auto;
+  padding: 4px;
+  margin: 12px -4px;
+  list-style: none;
+}
+
+.candidate-button {
+  padding: 7px 10px;
+  font-size: 0.88rem;
+}
+
+.candidate-button[aria-pressed="true"] {
+  border-color: #45268a;
+  color: #45268a;
+  background: #efe9fc;
+}
+
+.candidate-details h4 {
+  margin: 16px 0 12px;
+}
+
+.candidate-details .candidate-note {
+  margin-top: 14px;
 }
 
 .metadata__heading {

@@ -20,6 +20,22 @@ export interface ImagerySearchResponse {
   band_order: string[];
 }
 
+export interface StripCandidate {
+  type: "Feature";
+  id: string;
+  geometry: PolygonGeometry;
+  properties: {
+    area_m2: number;
+    estimated_width_m: number;
+    confidence: number;
+  };
+}
+
+export interface CandidateCollection {
+  type: "FeatureCollection";
+  features: StripCandidate[];
+}
+
 interface ErrorResponse {
   error: {
     code: string;
@@ -39,20 +55,33 @@ export class ImageryApiError extends Error {
   }
 }
 
-export async function searchImagery(
+async function postSearch<Result>(
+  path: string,
   request: ImagerySearchRequest,
-): Promise<ImagerySearchResponse> {
-  const response = await fetch("/api/imagery/search", {
+): Promise<Result> {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
-  const body = (await response.json()) as ImagerySearchResponse | ErrorResponse;
+  const body = (await response.json()) as Result | ErrorResponse;
 
   if (!response.ok) {
     const error = (body as ErrorResponse).error;
     throw new ImageryApiError(error.code, error.message, response.status);
   }
 
-  return body as ImagerySearchResponse;
+  return body as Result;
+}
+
+export function searchImagery(
+  request: ImagerySearchRequest,
+): Promise<ImagerySearchResponse> {
+  return postSearch("/api/imagery/search", request);
+}
+
+export function searchCandidates(
+  request: ImagerySearchRequest,
+): Promise<CandidateCollection> {
+  return postSearch("/api/areas/search", request);
 }

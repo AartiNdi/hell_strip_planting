@@ -215,11 +215,22 @@ parcel source.
 
 ### Checkpoint 3c — Pilot inspection
 
+- Generate a bounded, browser-renderable true-color RGB preview from the same
+  clipped NAIP raster used for candidate detection. Include georeferencing needed
+  to align the preview with the EPSG:4326 candidate polygons in MapLibre.
+- Display the preview beneath the candidate polygons with selectable overlays
+  and controls to show or hide the imagery and candidate layers for inspection.
+- Preserve the search-area cap and keep signed asset URLs and credentials on the
+  backend. Use existing dependencies where possible; new production dependencies
+  require approval.
+- Verify preview generation, spatial alignment, loading and error behavior
+  using synthetic raster data and mocked frontend responses.
 - Run detection on the accepted pilot clip and keep a small inspectable GeoJSON
   example. Do not commit the source raster.
 - Record false-positive patterns, including trees, driveways, medians, shadows, and
   missing sidewalk confirmation.
-- Complete a browser smoke test from area selection through polygon inspection.
+- Complete a browser smoke test from area selection through visible aerial
+  imagery, aligned candidate overlays, and selected polygon inspection.
 
 ### Acceptance criteria
 

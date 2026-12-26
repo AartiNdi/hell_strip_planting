@@ -2,19 +2,30 @@ import { useState, type FormEvent } from "react";
 
 import {
   ImageryApiError,
+  searchCandidates,
   searchImagery,
   type BoundingBox,
+  type CandidateCollection,
   type ImagerySearchRequest,
   type ImagerySearchResponse,
 } from "./api";
+import { DetectionResult } from "./DetectionResult";
 import { FootprintMap } from "./FootprintMap";
+
+type SearchMode = "imagery" | "detection";
 
 type SearchState =
   | { status: "idle" }
-  | { status: "loading" }
-  | { status: "success"; result: ImagerySearchResponse }
+  | { status: "loading"; mode: SearchMode }
+  | { status: "success"; mode: "imagery"; result: ImagerySearchResponse }
   | {
-      status: "invalid-input" | "no-coverage" | "upstream-error";
+      status: "success";
+      mode: "detection";
+      result: CandidateCollection;
+      bbox: BoundingBox;
+    }
+  | {
+      status: "invalid-input" | "no-coverage" | "upstream-error" | "detection-error";
       message: string;
     };
 
@@ -69,7 +80,7 @@ function parseRequest(values: FormValues): ImagerySearchRequest | string {
   return request;
 }
 
-function errorState(error: unknown): SearchState {
+function errorState(error: unknown, mode: SearchMode): SearchState {
   if (error instanceof ImageryApiError) {
     if (error.code === "no_coverage") {
       return { status: "no-coverage", message: error.message };
@@ -80,6 +91,12 @@ function errorState(error: unknown): SearchState {
     ) {
       return { status: "invalid-input", message: error.message };
     }
+  }
+  if (mode === "detection") {
+    return {
+      status: "detection-error",
+      message: "Candidate strips could not be loaded. Check the API and try again.",
+    };
   }
   return {
     status: "upstream-error",
@@ -103,8 +120,8 @@ function EmptyState({ state }: { state: Exclude<SearchState, { status: "success"
         </span>
         <h2>Choose a small search area</h2>
         <p>
-          Submit a US bounding box to inspect matching NAIP imagery metadata and
-          its requested footprint.
+          Submit a US bounding box to find candidate strips or inspect NAIP imagery
+          metadata.
         </p>
       </div>
     );
@@ -114,7 +131,9 @@ function EmptyState({ state }: { state: Exclude<SearchState, { status: "success"
     return (
       <div aria-live="polite" className="empty-state">
         <span aria-hidden="true" className="spinner" />
-        <h2>Searching imagery…</h2>
+        <h2>
+          {state.mode === "detection" ? "Finding candidate strips…" : "Searching imagery…"}
+        </h2>
         <p>The service is finding coverage and reading the bounded raster window.</p>
       </div>
     );
@@ -124,6 +143,7 @@ function EmptyState({ state }: { state: Exclude<SearchState, { status: "success"
     "invalid-input": "Check the search area",
     "no-coverage": "No imagery coverage",
     "upstream-error": "Imagery service unavailable",
+    "detection-error": "Detection unavailable",
   } as const;
 
   return (
@@ -147,18 +167,29 @@ export function App() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (state.status === "loading") return;
+
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const mode = submitter?.getAttribute("value") === "imagery"
+      ? "imagery"
+      : "detection";
     const request = parseRequest(values);
     if (typeof request === "string") {
       setState({ status: "invalid-input", message: request });
       return;
     }
 
-    setState({ status: "loading" });
+    setState({ status: "loading", mode });
     try {
-      const result = await searchImagery(request);
-      setState({ status: "success", result });
+      if (mode === "detection") {
+        const result = await searchCandidates(request);
+        setState({ status: "success", mode, result, bbox: request.bbox });
+      } else {
+        const result = await searchImagery(request);
+        setState({ status: "success", mode, result });
+      }
     } catch (error) {
-      setState(errorState(error));
+      setState(errorState(error, mode));
     }
   }
 
@@ -178,12 +209,10 @@ export function App() {
 
       <section className="hero">
         <div>
-          <p className="eyebrow">NAIP imagery explorer</p>
-          <h1>Inspect the aerial footprint for a neighborhood block.</h1>
+          <h1>Find candidate planting strips.</h1>
           <p className="hero__copy">
-            Enter a compact bounding box. The API finds recent imagery, clips only
-            the requested window, and returns safe metadata—never signed asset
-            credentials.
+            Enter a small bounding box to find candidate strips from aerial imagery
+            or inspect the imagery available for that area.
           </p>
         </div>
         <aside className="limit-note">
@@ -196,7 +225,6 @@ export function App() {
       <section className="workspace">
         <form className="search-panel" onSubmit={handleSubmit}>
           <div className="panel-heading">
-            <p className="step">01</p>
             <div>
               <h2>Define the bounds</h2>
               <p>Coordinates use EPSG:4326 decimal degrees.</p>
@@ -228,10 +256,27 @@ export function App() {
             />
           </label>
 
-          <button disabled={state.status === "loading"} type="submit">
-            {state.status === "loading" ? "Searching…" : "Search NAIP imagery"}
-            <span aria-hidden="true">→</span>
-          </button>
+          <div className="search-actions">
+            <button
+              disabled={state.status === "loading"}
+              type="submit"
+              value="detection"
+            >
+              {state.status === "loading" && state.mode === "detection"
+                ? "Finding strips…"
+                : "Find candidate strips"}
+            </button>
+            <button
+              className="secondary-button"
+              disabled={state.status === "loading"}
+              type="submit"
+              value="imagery"
+            >
+              {state.status === "loading" && state.mode === "imagery"
+                ? "Searching…"
+                : "Search NAIP imagery"}
+            </button>
+          </div>
           <p className="form-note">
             Large or invalid areas are rejected before imagery is accessed.
           </p>
@@ -239,15 +284,13 @@ export function App() {
 
         <div className="results-panel">
           <div className="panel-heading">
-            <p className="step">02</p>
-            <div>
-              <h2>Inspect the result</h2>
-              <p>Footprint and raster metadata from the imagery API.</p>
-            </div>
+            <h2>Search results</h2>
           </div>
 
           {state.status !== "success" ? (
             <EmptyState state={state} />
+          ) : state.mode === "detection" ? (
+            <DetectionResult candidates={state.result} bbox={state.bbox} />
           ) : (
             <div className="result" aria-live="polite">
               <FootprintMap footprint={state.result.footprint} />
