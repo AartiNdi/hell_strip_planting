@@ -31,9 +31,19 @@ export interface StripCandidate {
   };
 }
 
+export interface ImageryPreview {
+  item_id: string;
+  acquired_at: string;
+  png_base64: string;
+  width_px: number;
+  height_px: number;
+  coordinates: [[number, number], [number, number], [number, number], [number, number]];
+}
+
 export interface CandidateCollection {
   type: "FeatureCollection";
   features: StripCandidate[];
+  preview?: ImageryPreview;
 }
 
 interface ErrorResponse {
@@ -83,5 +93,5 @@ export function searchImagery(
 export function searchCandidates(
   request: ImagerySearchRequest,
 ): Promise<CandidateCollection> {
-  return postSearch("/api/areas/search", request);
+  return postSearch("/api/areas/search?include_preview=true", request);
 }

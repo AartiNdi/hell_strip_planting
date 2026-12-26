@@ -47,6 +47,10 @@ from hell_strip_planting.imagery import (
     PlanetaryComputerNaipCatalog,
     RasterioClipper,
 )
+from hell_strip_planting.imagery.preview import (
+    ImageryPreviewError,
+    build_imagery_preview,
+)
 
 app = FastAPI(
     title="Hell Strip Identifier",
@@ -326,12 +330,15 @@ def search_imagery(
 @app.post(
     "/api/areas/search",
     response_model=AreaSearchResponse,
+    response_model_exclude_none=True,
     summary="Search a bounded area for candidate hell strips",
     description=(
         "Validates EPSG:4326 bounds and enforces the accepted search-area cap in "
         "the documented local projected CRS before imagery work, then applies the "
         "raster-only baseline detector. Candidate geometry is returned in "
-        "EPSG:4326; confidence is a heuristic, not a calibrated probability."
+        "EPSG:4326; confidence is a heuristic, not a calibrated probability. "
+        "The optional include_preview query parameter returns a georeferenced "
+        "RGB PNG from the same clipped raster."
     ),
     responses={
         200: {
@@ -366,11 +373,12 @@ def search_area(
     ],
     imagery_service: Annotated[ImageryService, Depends(get_imagery_service)],
     detector: Annotated[Detector, Depends(get_detector)],
+    include_preview: bool = False,
 ) -> AreaSearchResponse:
     """Return raster-only candidate polygons for a bounded area."""
     result = _fetch_imagery(imagery_service, request)
     try:
-        return detector.detect(result.image)
+        candidates = detector.detect(result.image)
     except DetectionInputError as error:
         raise _ApiContractError(
             status_code=502,
@@ -378,6 +386,17 @@ def search_area(
             message="The selected imagery could not be processed for detection.",
             details={"stage": "detection"},
         ) from error
+    if include_preview:
+        try:
+            candidates.preview = build_imagery_preview(result)
+        except ImageryPreviewError as error:
+            raise _ApiContractError(
+                status_code=502,
+                code=ErrorCode.UPSTREAM_FAILURE,
+                message="The selected imagery preview could not be generated.",
+                details={"stage": "preview"},
+            ) from error
+    return candidates
 
 
 @app.get(

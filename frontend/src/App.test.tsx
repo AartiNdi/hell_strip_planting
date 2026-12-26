@@ -8,23 +8,44 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
-import type { CandidateCollection, PolygonGeometry } from "./api";
-import { candidateFixture } from "./test/detectionFixture";
+import type { CandidateCollection, ImageryPreview, PolygonGeometry } from "./api";
+import type { PreviewStatus } from "./FootprintMap";
+import { candidateFixture, previewFixture } from "./test/detectionFixture";
 
 vi.mock("./FootprintMap", () => ({
   FootprintMap: ({
     footprint,
     candidates,
+    preview,
+    showImagery,
+    showCandidatePolygons,
+    onPreviewStatus,
     selectedId,
     onCandidateSelect,
   }: {
     footprint: PolygonGeometry;
     candidates?: CandidateCollection;
+    preview?: ImageryPreview;
+    showImagery?: boolean;
+    showCandidatePolygons?: boolean;
+    onPreviewStatus?: (status: PreviewStatus) => void;
     selectedId?: string | null;
     onCandidateSelect?: (id: string | null) => void;
   }) => (
-    <div data-testid="footprint-map" data-selected={selectedId ?? ""}>
+    <div
+      data-testid="footprint-map"
+      data-selected={selectedId ?? ""}
+      data-preview={preview?.item_id}
+      data-show-imagery={showImagery}
+      data-show-candidates={showCandidatePolygons}
+    >
       {JSON.stringify(footprint)}
+      {preview && (
+        <>
+          <button onClick={() => onPreviewStatus?.("ready")}>Simulate preview load</button>
+          <button onClick={() => onPreviewStatus?.("error")}>Simulate preview error</button>
+        </>
+      )}
       {Boolean(candidates?.features.length) && (
         <>
           <button onClick={() => onCandidateSelect?.(candidates?.features[0].id ?? null)}>
@@ -225,13 +246,16 @@ describe("candidate search", () => {
     expect(screen.getByRole("button", { name: "Finding strips…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Search NAIP imagery" })).toBeDisabled();
 
-    resolveSearch(response(200, { type: "FeatureCollection", features: [] }));
+    resolveSearch(response(200, { type: "FeatureCollection", features: [], preview: previewFixture }));
     expect(await screen.findByText("No candidate strips found")).toBeInTheDocument();
+    expect(screen.getByTestId("footprint-map")).toHaveAttribute("data-preview", previewFixture.item_id);
     expect(screen.queryByText("No imagery coverage")).not.toBeInTheDocument();
   });
 
   it("posts the submitted bounds and year, then synchronizes map and list selection", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(response(200, candidateFixture));
+    const fetchMock = vi.fn().mockResolvedValue(response(200, {
+      ...candidateFixture, preview: previewFixture,
+    }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
@@ -241,7 +265,7 @@ describe("candidate search", () => {
 
     expect(await screen.findByText("2 candidate strips")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-      "/api/areas/search",
+      "/api/areas/search?include_preview=true",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ bbox: [-95.4116, 30.2165, -95.4105, 30.2175], year: 2024 }),
@@ -321,10 +345,51 @@ describe("candidate search", () => {
 
     expect(await screen.findByText("2 candidate strips")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      "/api/areas/search",
+      "/api/areas/search?include_preview=true",
       expect.objectContaining({
         body: JSON.stringify({ bbox: [-95.4115, 30.2165, -95.4105, 30.2175] }),
       }),
     );
+  });
+
+  it("shows the preview provenance and toggles both layers independently", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(200, {
+      ...candidateFixture, preview: previewFixture,
+    })));
+    render(<App />);
+    detect();
+
+    const imagery = await screen.findByRole("checkbox", { name: "NAIP imagery" });
+    const polygons = screen.getByRole("checkbox", { name: "Candidate polygons" });
+    const map = screen.getByTestId("footprint-map");
+    expect(imagery).toBeChecked();
+    expect(polygons).toBeChecked();
+    expect(screen.getByText(/naip-preview-test/)).toBeInTheDocument();
+    expect(screen.getByText("Loading aerial preview…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Simulate preview load" }));
+    expect(screen.queryByText("Loading aerial preview…")).not.toBeInTheDocument();
+
+    fireEvent.click(imagery);
+    expect(map).toHaveAttribute("data-show-imagery", "false");
+    expect(map).toHaveAttribute("data-show-candidates", "true");
+    fireEvent.click(polygons);
+    fireEvent.click(imagery);
+    expect(map).toHaveAttribute("data-show-imagery", "true");
+    expect(map).toHaveAttribute("data-show-candidates", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Simulate preview error" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Aerial preview unavailable");
+    expect(imagery).toBeDisabled();
+  });
+
+  it("preserves selectable candidates if a preview is absent", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(200, candidateFixture)));
+    render(<App />);
+    detect();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Aerial preview unavailable");
+    expect(screen.getByRole("checkbox", { name: "NAIP imagery" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "strip-001" }));
+    expect(screen.getByText("48.2 m²")).toBeInTheDocument();
   });
 });

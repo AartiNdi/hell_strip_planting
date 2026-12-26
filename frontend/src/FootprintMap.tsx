@@ -6,16 +6,23 @@ import {
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
-import type { CandidateCollection, PolygonGeometry } from "./api";
+import type { CandidateCollection, ImageryPreview, PolygonGeometry } from "./api";
+
+export type PreviewStatus = "loading" | "ready" | "error";
 
 interface FootprintMapProps {
   footprint: PolygonGeometry;
   candidates?: CandidateCollection;
+  preview?: ImageryPreview;
+  showImagery?: boolean;
+  showCandidatePolygons?: boolean;
+  onPreviewStatus?: (status: PreviewStatus) => void;
   selectedId?: string | null;
   onCandidateSelect?: (id: string | null) => void;
 }
 
 const FOOTPRINT_SOURCE = "imagery-footprint";
+const PREVIEW_LAYER = "naip-preview";
 const CANDIDATE_SOURCE = "strip-candidates";
 const CANDIDATE_FILL = "strip-candidates-fill";
 const SELECTION_LINE = "strip-candidate-selected";
@@ -45,7 +52,7 @@ function footprintBounds(
   ];
 }
 
-function showFootprint(map: MapLibreMapType, footprint: PolygonGeometry) {
+function showFootprint(map: MapLibreMapType, footprint: PolygonGeometry, hasPreview: boolean) {
   map.addSource(FOOTPRINT_SOURCE, {
     type: "geojson",
     data: footprintFeature(footprint),
@@ -56,7 +63,7 @@ function showFootprint(map: MapLibreMapType, footprint: PolygonGeometry) {
     source: FOOTPRINT_SOURCE,
     paint: {
       "fill-color": "#f4a261",
-      "fill-opacity": 0.28,
+      "fill-opacity": hasPreview ? 0 : 0.28,
     },
   });
   map.addLayer({
@@ -76,6 +83,43 @@ function showFootprint(map: MapLibreMapType, footprint: PolygonGeometry) {
   });
 }
 
+function addImageryPreview(
+  map: MapLibreMapType,
+  preview: ImageryPreview,
+  onStatus?: (status: PreviewStatus) => void,
+) {
+  onStatus?.("loading");
+  map.on("sourcedata", (event) => {
+    if (event.sourceId === PREVIEW_LAYER && event.sourceDataType === "metadata") {
+      onStatus?.("ready");
+    }
+  });
+  map.on("error", (event) => {
+    if ("sourceId" in event && event.sourceId === PREVIEW_LAYER) onStatus?.("error");
+  });
+  map.addSource(PREVIEW_LAYER, {
+    type: "image",
+    url: `data:image/png;base64,${preview.png_base64}`,
+    coordinates: preview.coordinates,
+  });
+  map.addLayer({
+    id: PREVIEW_LAYER,
+    type: "raster",
+    source: PREVIEW_LAYER,
+    paint: { "raster-fade-duration": 0 },
+  });
+}
+
+function setLayerVisibility(map: MapLibreMapType, id: string, visible: boolean) {
+  if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+}
+
+function applyVisibility(map: MapLibreMapType, imagery: boolean, candidates: boolean) {
+  setLayerVisibility(map, PREVIEW_LAYER, imagery);
+  setLayerVisibility(map, CANDIDATE_FILL, candidates);
+  setLayerVisibility(map, SELECTION_LINE, candidates);
+}
+
 function showCandidates(
   map: MapLibreMapType,
   candidates: CandidateCollection,
@@ -85,7 +129,7 @@ function showCandidates(
   map.addSource(CANDIDATE_SOURCE, {
     type: "geojson",
     data: {
-      ...candidates,
+      type: candidates.type,
       features: candidates.features.map((candidate) => ({
         ...candidate,
         properties: { ...candidate.properties, candidate_id: candidate.id },
@@ -98,7 +142,7 @@ function showCandidates(
     source: CANDIDATE_SOURCE,
     paint: {
       "fill-color": "#277453",
-      "fill-opacity": 0.72,
+      "fill-opacity": 0.4,
       "fill-outline-color": "#183f30",
     },
   });
@@ -120,12 +164,23 @@ function showCandidates(
 export function FootprintMap({
   footprint,
   candidates,
+  preview,
+  showImagery = true,
+  showCandidatePolygons = true,
+  onPreviewStatus,
   selectedId,
   onCandidateSelect,
 }: FootprintMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
   const selectedIdRef = useRef(selectedId);
+  const visibilityRef = useRef({ imagery: showImagery, candidates: showCandidatePolygons });
+
+  useEffect(() => {
+    visibilityRef.current = { imagery: showImagery, candidates: showCandidatePolygons };
+    const map = mapRef.current;
+    if (map) applyVisibility(map, showImagery, showCandidatePolygons);
+  }, [showImagery, showCandidatePolygons]);
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -157,18 +212,20 @@ export function FootprintMap({
     });
     mapRef.current = map;
     map.once("style.load", () => {
-      showFootprint(map, footprint);
+      if (preview) addImageryPreview(map, preview, onPreviewStatus);
+      showFootprint(map, footprint, Boolean(preview));
       if (candidates) {
         showCandidates(map, candidates, onCandidateSelect);
         highlightSelection(map, selectedIdRef.current);
       }
+      applyVisibility(map, visibilityRef.current.imagery, visibilityRef.current.candidates);
     });
 
     return () => {
       map.remove();
       mapRef.current = null;
     };
-  }, [footprint, candidates, onCandidateSelect]);
+  }, [footprint, candidates, preview, onCandidateSelect, onPreviewStatus]);
 
   return (
     <div className="map-frame">
