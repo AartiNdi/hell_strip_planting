@@ -303,6 +303,22 @@ class HellStripFeature(ContractModel):
     properties: HellStripProperties
 
 
+class ImageryPreview(ContractModel):
+    """Bounded RGB PNG with georeferencing and acquisition provenance."""
+
+    item_id: str = Field(min_length=1)
+    acquired_at: datetime
+    png_base64: str = Field(min_length=1, description="Base64-encoded RGBA PNG.")
+    width_px: int = Field(gt=0, le=1024)
+    height_px: int = Field(gt=0, le=1024)
+    coordinates: tuple[Position, Position, Position, Position] = Field(
+        description=(
+            "EPSG:4326 longitude/latitude image corners in top-left, top-right, "
+            "bottom-right, bottom-left order. The raster is north-up in EPSG:3857."
+        )
+    )
+
+
 class AreaSearchResponse(ContractModel):
     """GeoJSON FeatureCollection of candidate strips in EPSG:4326."""
 
@@ -317,6 +333,10 @@ class AreaSearchResponse(ContractModel):
             "Candidate polygons whose coordinates use longitude/latitude order in "
             "WGS84 / EPSG:4326."
         )
+    )
+    preview: ImageryPreview | None = Field(
+        default=None,
+        description="Optional imagery preview from the same clipped detector input.",
     )
 
 

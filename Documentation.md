@@ -7,12 +7,12 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** 3 — Baseline detection
+**Active milestone:** Milestone 3 complete; no Milestone 4 checkpoint authorized
 
-**Overall state:** Checkpoint 3b is accepted and complete
+**Overall state:** Checkpoints 3a, 3b, and 3c are accepted and complete.
 
-**Next action:** Obtain explicit authorization for checkpoint 3c, including the
-NAIP imagery preview and candidate overlay.
+**Next action:** Resolve P-003 (plant-data source), P-004 (ranking weights), and
+P-005 (invasive-species source) before authorizing checkpoint 4a.
 
 ## Milestone status
 
@@ -25,8 +25,8 @@ NAIP imagery preview and candidate overlay.
 | 2c — Imagery live smoke | complete | Human-accepted live search, bounded clip, and browser smoke for D-009 with and without a year; required validation passes |  |
 | 3a — Detector backend | complete | Accepted after review; replaceable NDVI and geometry detector, working area-search API, and 10 deterministic tests |  |
 | 3b — Detection UI | complete | Human-accepted candidate search, selectable MapLibre polygons, fixture-based UI tests, and browser-verified rendering |  |
-| 3c — Pilot inspection | not started | Checkpoint 3b and D-009 pilot box accepted; imagery overlay scope recorded in `Plan.md` | Explicitly authorize 3c |
-| 4a — Plant backend | not started | No implementation evidence | Accept plant source, weights, and invasive source |
+| 3c — Pilot inspection | complete | Human-accepted D-009 live 2024 NAIP preview and five candidate polygons; browser-verified selection and toggles, saved GeoJSON, and passing validation |  |
+| 4a — Plant backend | not started | No implementation evidence | Accept P-003 through P-005 and authorize 4a |
 | 4b — Recommendation UI | not started | No implementation evidence | Accept 4a |
 | 4c — Plant live smoke | not started | No implementation evidence | Accept 4b |
 | 5 — UX hardening | not started | No implementation evidence | Complete 2b, 3b, and 4b |
@@ -411,6 +411,78 @@ Outcome: the reported blank map was resolved. The browser verification reused
 the already-returned detection result after Vite hot reloaded the repair.
 The human accepted checkpoint 3b on 2026-12-25.
 
+### 2026-12-25 — Checkpoint 3c implementation and partial verification
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | 70 packages resolved, 68 checked |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 28 files already formatted |
+| `uv run pytest` | passed with existing warning | 47 tests passed, including RGB preview, georeferencing, transparent pixels, bounded output, one fetch per request, and preview failure |
+| `uv run mypy src tests` | passed | No issues in 16 source files |
+| `uv run --no-sync npm ci --offline --ignore-scripts` | passed | 248 packages installed, zero audit vulnerabilities |
+| `uv run npm run lint` | passed | ESLint reported no issues |
+| `uv run npm run test` | passed | 17 tests including image source alignment, layer controls, preview status, and handling a missing preview |
+| `uv run npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run npm run build` | passed with existing warning | Main JavaScript 1,304.28 kB (367.59 kB gzip); separate worker 524.31 kB |
+| Synthetic browser verification | passed | The actual MapLibre map rendered a 120 × 120 RGB fixture and two polygons from the same synthetic raster. Both layer toggles and purple selection with measurements worked. Browser console reported no errors. |
+| Live D-009 browser search, year 2024 | partial | The existing backend returned five candidates for the approved bounds, but its pre-3c response lacked the requested preview. The updated UI displayed the missing-preview message. |
+| Live preview, pilot GeoJSON example, visual false-positive inspection | blocked | Shell DNS could not resolve Planetary Computer, shell loopback connection to the local API was unavailable, and the running backend needs a restart on the current branch. |
+
+The temporary synthetic browser harness was removed. No raster was retained.
+Resume with the local API and frontend running from this branch.
+
+### 2026-12-25 — Checkpoint 3c live pilot and final validation
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| Live area search with `include_preview=true`, D-009 bounds, year 2024 | passed | Two bounded requests through the current browser application returned five candidates and item `tx_m_3009553_ne_15_060_20241013`, acquired 2024-10-13 16:00 UTC; preview 169 × 193 pixels |
+| Browser smoke at `http://127.0.0.1:5173/` | passed | Orange search boundary, geographically aligned green candidate polygons, and actual NAIP RGB imagery rendered; selecting strip-003 displayed its purple highlight and diagnostics |
+| Live inspection with separate temporary response-capture page | passed | Toggled imagery and polygons independently, zoomed in, selected strip-003 from the list and directly on the map, and cleared selection by clicking the background; no browser warnings or errors were recorded |
+| Pilot GeoJSON verification | passed | `data/pilot/woodloch_2024_candidates.geojson` contains all five returned geometries, measurements, and safe acquisition provenance; 9,036 bytes; parsed using the existing GeoJSON contract; compact JSON checksum matched captured response |
+| `uv run ruff check .` | passed | All checks passed |
+| `uv run ruff format --check .` | passed | 28 files already formatted |
+| `uv run pytest` | passed with existing warning | 47 backend tests passed; existing Planetary Computer Pydantic deprecation warning |
+| `uv run mypy src tests` | passed | No issues in 16 source files |
+| `uv run npm run lint` | passed | ESLint reported no issues |
+| `uv run npm run test` | passed | 17 frontend tests passed |
+| `uv run npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run npm run build` | passed with existing warning | Vite completed the production build; existing bundle-size warning remains |
+
+The backend restart resolved the live preview blocker. The live response-capture
+page was removed after recording the five features. No raster or signed imagery
+URL is included in the saved example. Checkpoint 3c was accepted on 2026-12-25.
+
+#### D-009 visual inspection
+
+The 2024 NAIP image shows predominantly tree canopy, shadows, and patches of
+open ground. The short light-toned corridor crossing the scene is visible, but
+a continuous street, curb, and sidewalk relationship could not be established
+from this clip.
+
+| Candidate | Area (m²) | Estimated width (m) | Confidence | Visual observation |
+| --- | ---: | ---: | ---: | --- |
+| strip-001 | 2.16 | 1.2 | 0.040122 | Tiny northern vegetation fragment |
+| strip-002 | 2.16 | 1.2 | 0.043281 | Tiny northern fragment among vegetation |
+| strip-003 | 121.68 | 12.362 | 0.075526 | Large irregular vegetation patch at the western edge, likely canopy or vegetation beside a clearing |
+| strip-004 | 2.88 | 1.2 | 0.046466 | Small central fragment near the shaded vegetation/clearing transition |
+| strip-005 | 5.04 | 1.8 | 0.096835 | Small western edge fragment near vegetation |
+
+These are preliminary visual interpretations, with no confirmed sidewalk-to-curb
+strip among the five candidates. The low scores are consistent with weak
+vegetation/elongation fit. This pilot demonstrates canopy and fragmented
+vegetation as plausible false-positive patterns, and shadows obscure ground
+features. Driveways and medians were not identified with sufficient certainty;
+they remain potential confounders requiring representative evaluation sites.
+Two west-edge candidates extend slightly beyond the requested bounding box
+(maximum approximately 1.64 m) because the detector uses the integer-pixel
+native raster window around the projected request. Exact clipping to the
+requested polygon is a follow-up for detection geometry if needed. The preview
+and returned polygons align with the same underlying raster.
+
+The saved GeoJSON represents detector predictions for inspection. Ground-truth
+labels, calibrated confidence, and accuracy metrics require later evaluation.
+
 Use this format for future validation entries:
 
 ```text
@@ -487,6 +559,10 @@ The integrated demonstration is not available yet. When implemented, verify:
   recurrence before attributing it to provider behavior. Live rootfast behavior
   has not been verified.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
+  Live inspection in 3c found predominantly trees and shadows; none of the five
+  detected candidates could be confirmed as sidewalk-to-curb strips from the
+  image. The pilot shows likely vegetation false positives and raster-window
+  edge effects, which should be reviewed before evaluating detection accuracy.
 - Ground-truth locations, licensing notes, and annotation method are undecided.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk. The checkpoint 3a baseline segments NDVI vegetation and filters it by
@@ -790,3 +866,56 @@ The integrated demonstration is not available yet. When implemented, verify:
   checkpoint 3c, which now includes the NAIP imagery preview and candidate overlay
   for the accepted D-009 pilot box.
 - Checkpoint 3c awaits explicit implementation authorization.
+
+### 2026-12-25 — Checkpoint 3c preview implemented; live inspection pending
+
+- Added optional `include_preview=true` to `POST /api/areas/search`; callers
+  using the existing URL still receive the original GeoJSON response shape.
+  Detection and the preview use the same raster fetch.
+- Added in-memory RGBA PNG encoding and nearest-neighbor reprojection to
+  EPSG:3857 using Rasterio and NumPy. Color channels follow the NAIP RGB band
+  names, pixels outside the raster footprint are transparent, and preview
+  dimensions are capped at 1,024 pixels per side. Four EPSG:4326 corner
+  coordinates, item ID, and acquisition timestamp accompany the image.
+- Updated the map to place the raster below the footprint and candidates, retain
+  candidate selection, and independently toggle image and polygon visibility.
+  The UI handles preview loading, errors, and unavailable previews.
+- Known detector limitations remain: NDVI and elongation can also identify
+  trees, vegetation next to driveways, medians, landscaped edges, and other
+  narrow vegetation patches; shadows and weak vegetation signals can produce
+  missed or fragmented detections. Sidewalk and curb identity, planting
+  permission, and confidence calibration require further evidence. These are
+  expected failure modes, not findings from the uncompleted aerial inspection.
+- The existing live D-009 browser request returned five candidates with year
+  2024. A separate synthetic browser inspection verified rendering and toggles.
+  The running API is still serving the earlier response without preview data.
+  The human was asked to restart it. Actual aerial inspection and the small live
+  candidate GeoJSON example remain pending before 3c review.
+
+### 2026-12-25 — Checkpoint 3c live inspection ready for review
+
+- After the backend restart, the approved Woodloch search with year 2024
+  returned the expected NAIP item and a 169 × 193 pixel RGB preview with five
+  candidate polygons. Both the ordinary frontend and temporary inspection page
+  displayed the aerial imagery with candidate polygons overlaid.
+- Verified independent layer toggles, zooming, list and map selection, purple
+  highlighting, and the displayed metrics. The browser console was clear.
+- Saved the five original returned polygons and acquisition information in
+  `data/pilot/woodloch_2024_candidates.geojson` for inspection. Validated the
+  FeatureCollection against the typed contract and compared the captured and
+  saved JSON checksums. The example is detector output; it is not ground truth.
+- Recorded probable false positives and the absence of confirmed strips in the
+  pilot visual inspection above. Ground-truth confirmation and detector
+  tuning require further evidence.
+- Reran the backend and frontend validation successfully. Removed the temporary
+  inspection page, retained no raster files, and stopped for human review.
+
+### 2026-12-25 — Checkpoint 3c accepted
+
+- Human review accepted the NAIP imagery overlay, live pilot findings, candidate
+  GeoJSON example, and validation evidence.
+- Marked checkpoint 3c and Milestone 3 complete. The accepted detector remains a
+  raster-only baseline, with documented false-positive observations and
+  unmeasured detection accuracy.
+- Milestone 4 remains unstarted. Checkpoint 4a requires acceptance of P-003,
+  P-004, and P-005 and explicit implementation authorization.

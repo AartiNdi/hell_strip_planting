@@ -95,7 +95,7 @@ function errorState(error: unknown, mode: SearchMode): SearchState {
   if (mode === "detection") {
     return {
       status: "detection-error",
-      message: "Candidate strips could not be loaded. Check the API and try again.",
+      message: "Candidate strips or the aerial preview could not be loaded. Check the API and try again.",
     };
   }
   return {

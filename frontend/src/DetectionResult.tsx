@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 import type { BoundingBox, CandidateCollection, PolygonGeometry } from "./api";
-import { FootprintMap } from "./FootprintMap";
+import { FootprintMap, type PreviewStatus } from "./FootprintMap";
 
 const formatNumber = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 6,
@@ -14,6 +14,10 @@ interface DetectionResultProps {
 
 export function DetectionResult({ bbox, candidates }: DetectionResultProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showImagery, setShowImagery] = useState(true);
+  const [showCandidatePolygons, setShowCandidatePolygons] = useState(true);
+  const [previewStatus, setPreviewStatus] = useState<PreviewStatus>("loading");
+  const preview = candidates.preview;
   const footprint = useMemo<PolygonGeometry>(() => {
     const [west, south, east, north] = bbox;
     return {
@@ -28,12 +32,55 @@ export function DetectionResult({ bbox, candidates }: DetectionResultProps) {
 
   return (
     <div className="result">
+      <fieldset className="map-controls">
+        <legend>Map layers</legend>
+        <label>
+          <input
+            type="checkbox"
+            checked={showImagery && Boolean(preview)}
+            disabled={!preview || previewStatus === "error"}
+            onChange={(event) => setShowImagery(event.target.checked)}
+          />
+          NAIP imagery
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={showCandidatePolygons}
+            onChange={(event) => setShowCandidatePolygons(event.target.checked)}
+          />
+          Candidate polygons
+        </label>
+      </fieldset>
       <FootprintMap
         footprint={footprint}
         candidates={candidates}
+        preview={preview}
+        showImagery={showImagery}
+        showCandidatePolygons={showCandidatePolygons}
+        onPreviewStatus={setPreviewStatus}
         selectedId={selectedId}
         onCandidateSelect={setSelectedId}
       />
+      {preview && (
+        <div className="preview-provenance">
+          <p className="candidate-note">
+            NAIP · Acquired {new Intl.DateTimeFormat(undefined, {
+              dateStyle: "medium",
+              timeZone: "UTC",
+            }).format(new Date(preview.acquired_at))}
+          </p>
+          <p className="candidate-note">{preview.item_id} · {preview.width_px} × {preview.height_px} px</p>
+        </div>
+      )}
+      {preview && previewStatus === "loading" && (
+        <p className="candidate-note" role="status">Loading aerial preview…</p>
+      )}
+      {(!preview || previewStatus === "error") && (
+        <p className="candidate-note" role="alert">
+          Aerial preview unavailable. Run the search again to retry.
+        </p>
+      )}
       <section className="metadata" aria-labelledby="candidate-heading">
         <div role="status">
           <h3 id="candidate-heading">

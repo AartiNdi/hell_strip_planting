@@ -42,11 +42,13 @@ npm run dev
 Open `http://127.0.0.1:5173` and enter the bounding-box coordinates and an optional
 acquisition year. The local development server forwards API requests to port 8000.
 
-- Choose **Find candidate strips** to draw candidate polygons over the search
-  bounds. Select a polygon on the map or choose its ID from the list to inspect its
-  area, estimated width, and heuristic confidence on a 0–1 scale.
+- Choose **Find candidate strips** to view the clipped NAIP aerial image with
+  candidate polygons overlaid. Use the map layer controls to show or hide imagery
+  and polygons independently. Select a polygon on the map or choose its ID from
+  the list to inspect its area, estimated width, and heuristic confidence on a
+  0–1 scale.
 - Choose **Search NAIP imagery** to inspect the footprint and clipped-raster
-  metadata. Both views use a plain map background.
+  metadata on a plain map background.
 
 The detector estimates candidates from vegetation and shape in the raster.
 Verify sidewalks, curbs, and planting suitability on site. Plant recommendations
@@ -103,6 +105,12 @@ This response is an EPSG:4326 GeoJSON FeatureCollection. Each candidate includes
 projected area, estimated width, and a heuristic confidence score. The detector
 uses only raster vegetation and geometry signals; it does not confirm site type,
 property boundaries, right-of-way, or planting permission.
+
+For a georeferenced aerial preview, append `?include_preview=true` to the
+area-search URL. The GeoJSON response then includes a `preview` member containing
+a base64 PNG, its four EPSG:4326 image corners (top-left clockwise), pixel
+dimensions, NAIP item ID, and acquisition timestamp. The preview and candidate
+geometry come from the same clipped image.
 
 Search boxes are limited to a 500-metre longest side and an area of 0.25 square
 kilometres. Invalid or oversized boxes, missing coverage, and upstream service

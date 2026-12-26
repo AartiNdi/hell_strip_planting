@@ -2,25 +2,32 @@ import { act, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FootprintMap } from "./FootprintMap";
-import { candidateFixture } from "./test/detectionFixture";
+import { candidateFixture, previewFixture } from "./test/detectionFixture";
 
 const mocks = vi.hoisted(() => {
   type ClickHandler = (event: { point: [number, number] }) => void;
   const styleLoadHandlers = new Set<() => void>();
   const clickHandlers = new Set<ClickHandler>();
+  const dataHandlers = new Set<(event: { sourceId: string; sourceDataType: string }) => void>();
+  const errorHandlers = new Set<(event: { sourceId: string }) => void>();
   const layerIds = new Set<string>();
   const map = {
     once: vi.fn((event: string, handler: () => void) => {
       if (event === "style.load") styleLoadHandlers.add(handler);
     }),
-    on: vi.fn((event: string, handler: ClickHandler) => {
-      if (event === "click") clickHandlers.add(handler);
+    on: vi.fn((event: string, handler: unknown) => {
+      if (event === "click") clickHandlers.add(handler as ClickHandler);
+      if (event === "sourcedata") dataHandlers.add(handler as (event: { sourceId: string; sourceDataType: string }) => void);
+      if (event === "error") errorHandlers.add(handler as (event: { sourceId: string }) => void);
     }),
     getLayer: vi.fn((id: string) => layerIds.has(id)),
     addSource: vi.fn(),
     addLayer: vi.fn((layer: { id: string }) => layerIds.add(layer.id)),
     queryRenderedFeatures: vi.fn<() => { properties: { candidate_id: string } }[]>(),
     setFilter: vi.fn((id: string) => {
+      if (!layerIds.has(id)) throw new Error(`Layer ${id} does not exist`);
+    }),
+    setLayoutProperty: vi.fn((id: string) => {
       if (!layerIds.has(id)) throw new Error(`Layer ${id} does not exist`);
     }),
     fitBounds: vi.fn(),
@@ -30,7 +37,7 @@ const mocks = vi.hoisted(() => {
     void options;
     return map;
   });
-  return { MapConstructor, map, styleLoadHandlers, clickHandlers, layerIds, setWorkerUrl: vi.fn() };
+  return { MapConstructor, map, styleLoadHandlers, clickHandlers, dataHandlers, errorHandlers, layerIds, setWorkerUrl: vi.fn() };
 });
 
 vi.mock("maplibre-gl", () => ({
@@ -57,6 +64,8 @@ const footprint = {
 beforeEach(() => {
   mocks.styleLoadHandlers.clear();
   mocks.clickHandlers.clear();
+  mocks.dataHandlers.clear();
+  mocks.errorHandlers.clear();
   mocks.layerIds.clear();
   vi.clearAllMocks();
 });
@@ -146,5 +155,41 @@ describe("FootprintMap", () => {
     expect(mocks.map.setFilter).toHaveBeenLastCalledWith(
       "strip-candidate-selected", ["==", ["get", "candidate_id"], ""],
     );
+  });
+
+  it("layers the georeferenced image below polygons and toggles visibility without recreating the map", () => {
+    const onPreviewStatus = vi.fn();
+    const props = {
+      footprint, candidates: candidateFixture, preview: previewFixture, onPreviewStatus,
+    };
+    const view = render(<FootprintMap {...props} />);
+    view.rerender(<FootprintMap {...props} showImagery={false} />);
+    act(() => mocks.styleLoadHandlers.forEach((handler) => handler()));
+
+    expect(mocks.map.addSource).toHaveBeenCalledWith("naip-preview", {
+      type: "image",
+      url: `data:image/png;base64,${previewFixture.png_base64}`,
+      coordinates: previewFixture.coordinates,
+    });
+    expect([...mocks.layerIds]).toEqual([
+      "naip-preview", "imagery-footprint-fill", "imagery-footprint-line",
+      "strip-candidates-fill", "strip-candidate-selected",
+    ]);
+    expect(mocks.map.setLayoutProperty).toHaveBeenCalledWith("naip-preview", "visibility", "none");
+    expect(onPreviewStatus).toHaveBeenCalledWith("loading");
+    act(() => mocks.dataHandlers.forEach((handler) => handler({
+      sourceId: "naip-preview", sourceDataType: "metadata",
+    })));
+    expect(onPreviewStatus).toHaveBeenLastCalledWith("ready");
+
+    view.rerender(<FootprintMap {...props} showCandidatePolygons={false} />);
+    expect(mocks.map.setLayoutProperty).toHaveBeenCalledWith("naip-preview", "visibility", "visible");
+    expect(mocks.map.setLayoutProperty).toHaveBeenCalledWith("strip-candidates-fill", "visibility", "none");
+    expect(mocks.map.setLayoutProperty).toHaveBeenCalledWith("strip-candidate-selected", "visibility", "none");
+    expect(mocks.MapConstructor).toHaveBeenCalledTimes(1);
+    expect(mocks.map.fitBounds).toHaveBeenCalledTimes(1);
+
+    act(() => mocks.errorHandlers.forEach((handler) => handler({ sourceId: "naip-preview" })));
+    expect(onPreviewStatus).toHaveBeenLastCalledWith("error");
   });
 });

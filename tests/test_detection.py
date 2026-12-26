@@ -168,3 +168,49 @@ def test_area_search_composes_replaceable_imagery_and_detector_boundaries() -> N
     result = AreaSearchResponse.model_validate(response.json())
     assert len(result.features) == 1
     assert imagery.calls[0][1] == 2024
+    assert "preview" not in response.json()
+
+
+@pytest.mark.parametrize("include_strip", [True, False])
+def test_area_search_preview_uses_same_clip_once(include_strip: bool) -> None:
+    imagery = FakeImageryService(synthetic_image(include_strip=include_strip))
+    app.dependency_overrides[get_imagery_service] = lambda: imagery
+    try:
+        response = TestClient(app).post(
+            "/api/areas/search?include_preview=true", json=AREA_SEARCH_REQUEST_EXAMPLE
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    result = AreaSearchResponse.model_validate(response.json())
+    assert len(imagery.calls) == 1
+    assert bool(result.features) is include_strip
+    assert result.preview is not None
+    assert result.preview.item_id == "synthetic"
+    assert result.preview.png_base64
+    assert "memory://" not in response.text
+
+
+def test_area_search_preview_failure_returns_shared_error() -> None:
+    original = synthetic_image()
+    # Detection only requires red and NIR; the RGB preview also needs blue.
+    image = ClippedImagery(
+        pixels=original.pixels[[0, 1, 3]],
+        band_order=("red", "green", "nir"),
+        crs=original.crs,
+        transform=original.transform,
+        nodata=None,
+    )
+    imagery = FakeImageryService(image)
+    app.dependency_overrides[get_imagery_service] = lambda: imagery
+    try:
+        response = TestClient(app).post(
+            "/api/areas/search?include_preview=true", json=AREA_SEARCH_REQUEST_EXAMPLE
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    assert response.json()["error"]["details"] == {"stage": "preview"}
+    assert "memory://" not in response.text

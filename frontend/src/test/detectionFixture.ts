@@ -1,4 +1,16 @@
-import type { CandidateCollection } from "../api";
+import type { CandidateCollection, ImageryPreview } from "../api";
+
+export const previewFixture: ImageryPreview = {
+  item_id: "naip-preview-test",
+  acquired_at: "2024-08-20T15:30:00Z",
+  png_base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==",
+  width_px: 1,
+  height_px: 1,
+  coordinates: [
+    [-95.4115, 30.2175], [-95.4105, 30.2175],
+    [-95.4105, 30.2165], [-95.4115, 30.2165],
+  ],
+};
 
 export const candidateFixture: CandidateCollection = {
   type: "FeatureCollection",
