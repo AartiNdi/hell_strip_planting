@@ -11,8 +11,9 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 **Overall state:** Checkpoints 3a, 3b, and 3c are accepted and complete.
 
-**Next action:** Resolve P-003 (plant-data source), P-004 (ranking weights), and
-P-005 (invasive-species source) before authorizing checkpoint 4a.
+**Next action:** Authorize checkpoint 4a. P-003 and P-005 are accepted, and P-004
+is deferred by human decision. Any fallback plant-data source requires separate
+approval.
 
 ## Milestone status
 
@@ -26,7 +27,7 @@ P-005 (invasive-species source) before authorizing checkpoint 4a.
 | 3a — Detector backend | complete | Accepted after review; replaceable NDVI and geometry detector, working area-search API, and 10 deterministic tests |  |
 | 3b — Detection UI | complete | Human-accepted candidate search, selectable MapLibre polygons, fixture-based UI tests, and browser-verified rendering |  |
 | 3c — Pilot inspection | complete | Human-accepted D-009 live 2024 NAIP preview and five candidate polygons; browser-verified selection and toggles, saved GeoJSON, and passing validation |  |
-| 4a — Plant backend | not started | No implementation evidence | Accept P-003 through P-005 and authorize 4a |
+| 4a — Plant backend | not started | Plant-data feasibility sample recorded; P-003 and P-005 accepted; P-004 deferred | Authorize 4a |
 | 4b — Recommendation UI | not started | No implementation evidence | Accept 4a |
 | 4c — Plant live smoke | not started | No implementation evidence | Accept 4b |
 | 5 — UX hardening | not started | No implementation evidence | Complete 2b, 3b, and 4b |
@@ -74,8 +75,9 @@ layout.
 ### D-003 — Begin with explainable baselines
 
 **Status:** provisional pending milestone review  
-**Rationale:** A heuristic detector and explicit plant ranking can be measured and
-replaced later without committing prematurely to a model architecture.  
+**Rationale:** A heuristic detector and explicit plant eligibility rules can be
+measured and replaced later without committing prematurely to a model architecture.
+
 **Consequence:** Advanced ML is out of scope until baseline evidence justifies it.
 
 ### D-004 — Build backend and frontend as vertical slices
@@ -222,26 +224,38 @@ and the dependencies required by this accepted stack after checkpoint 2a is
 accepted. This decision does not authorize starting 2b early or substituting a
 different framework or map library.
 
-## Pending decisions
-
-These are not accepted. The recommendation is input for review, not permission.
-
 ### P-003 — Plant-data source
 
-**Blocks:** checkpoint 4a.  
-**Options:**
+**Status:** accepted (option 3)
 
-1. rootfast only.
-2. A USDA PLANTS-derived public source only.
-3. rootfast first, with an approved fallback if a required field is missing.
+**Decision:** Use [Rootfast](https://rootfast.org/docs/) as the primary plant-data
+source. Use a separately human-approved fallback when a required field is missing.
+The feasibility assessment below records the observed trait coverage. No fallback
+source has been approved yet.
 
-**Recommendation:** do not choose until one read-only sample query is compared for
-Texas county, native status, height, and light. No sample has been recorded yet.  
-**Cost:** checkpoint 4a stays blocked.
+### P-005 — Invasive-species source
+
+**Status:** accepted
+
+**Decision:** Check both the [Texas Department of Agriculture noxious and invasive
+plant list](https://texasagriculture.gov/Regulatory-Programs/Plant-Quality/Noxious-and-Invasive-Plants)
+and the [Texas Invasive Species Institute invasive plant list](https://tsusinvasives.org/database/invasive-plants.html).
+Exclude plants flagged by either source, account for scientific-name synonyms,
+and omit plants when invasive status cannot be established reliably. Record
+source provenance and the outcome of both checks.
+
+## Deferred decisions
 
 ### P-004 — Ranking weights
 
-**Blocks:** checkpoint 4a. Do not implement this table while it is provisional.
+**Status:** deferred by human decision; does not block checkpoint 4a.
+
+**Decision:** Deliver Milestone 4 without weighted suitability ranking. Return
+eligible locally native plants alphabetically by scientific name, with available
+attributes and provenance. Missing optional attributes are disclosed. Native
+status and invasive-species checks remain required eligibility criteria.
+
+The original proposed weights are retained below for future review.
 
 | Rule | Proposed value | Role |
 | --- | --- | --- |
@@ -253,21 +267,9 @@ Texas county, native status, height, and light. No sample has been recorded yet.
 | Compact form | weight 0.10 | Prefer a narrow habit |
 | Pollinator value | weight 0.10 | Prefer documented pollinator value |
 
-**Recommendation:** accept this table only after P-003 shows the source actually
-contains these fields.  
-**Cost:** none until checkpoint 4a.
-
-### P-005 — Invasive-species source
-
-**Blocks:** checkpoint 4a. Do not hardcode a private list.  
-**Options:**
-
-1. Texas Invasives plant list.
-2. USDA PLANTS Texas noxious-weed list.
-3. Both, with exclusion if either source lists the plant.
-
-**Recommendation:** option 3, fail closed when neither source can be checked.  
-**Cost:** one more lookup per recommendation, behind the plant client.
+**Rationale:** The Montgomery County sample shows substantial missing trait data
+and no direct measure of mature spread or pollinator value. Revisit the weights
+after assessing complementary sources and missing-data handling.
 
 ## Validation history
 
@@ -540,7 +542,8 @@ The integrated demonstration is not available yet. When implemented, verify:
 - signed imagery URLs are not visible in the frontend;
 - candidate polygons render in the map;
 - selected polygon details include area, estimated width, and confidence;
-- selecting a polygon returns native plants from the accepted source and weights;
+- selecting a polygon returns eligible native plants with available attributes
+  and provenance from the accepted sources;
 - unknown invasive status omits the plant;
 - failures produce understandable messages;
 - validation passes and limitations are visible.
@@ -549,15 +552,17 @@ The integrated demonstration is not available yet. When implemented, verify:
 
 - The issue draft still describes `requirements.txt` and a `backend/` tree. `Plan.md`
   supersedes that layout. The draft has not been edited.
-- P-003 through P-005 are not accepted. D-005 through D-013 and P-002 are
+- P-004 is deferred. P-003 and P-005 are accepted, with any fallback plant-data
+  source requiring separate approval. D-005 through D-013 and P-002 are
   accepted; D-006 resolves P-001, and D-009 resolves P-006.
 - Live NAIP behavior is verified for the accepted D-009 box. Searches with an
   explicit `year` of 2024 and with no year both returned and clipped item
   `tx_m_3009553_ne_15_060_20241013`. The earlier yearless `no_coverage` result was
   not reproducible through the service, API, or current browser flow, so there is
   no evidence of a catalog-query or item-selection defect to repair. Monitor for a
-  recurrence before attributing it to provider behavior. Live rootfast behavior
-  has not been verified.
+  recurrence before attributing it to provider behavior. Rootfast county lookup
+  and detail queries succeeded during the feasibility assessment below, but
+  ranking-attribute coverage is limited and checkpoint 4c remains unstarted.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
   Live inspection in 3c found predominantly trees and shadows; none of the five
   detected candidates could be confirmed as sidewalk-to-curb strips from the
@@ -919,3 +924,68 @@ The integrated demonstration is not available yet. When implemented, verify:
   unmeasured detection accuracy.
 - Milestone 4 remains unstarted. Checkpoint 4a requires acceptance of P-003,
   P-004, and P-005 and explicit implementation authorization.
+
+### 2026-12-25 — Milestone 4 plant-data feasibility assessment
+
+- Human accepted P-003 option 3 and P-005 using both named Texas sources.
+  P-004 remains pending review of the following evidence.
+- Live read-only query: `GET https://api.rootfast.org/v1/counties/48339/plants?nativity=Native&limit=20`.
+  Confirmed Montgomery County, Texas (FIPS 48339), with 683 native taxon records
+  reported and 20 returned on the first page. This includes infraspecific taxa.
+- Retrieved `GET /v1/plants/{usda_symbol}` for all 20 returned records. All 20
+  confirmed county-level native status and a growth habit. Seven returned USDA
+  characteristics and 13 returned `characteristics: null`.
+
+| Attribute | Populated in first 20 | Observations |
+| --- | ---: | --- |
+| County native status | 20/20 | Confirmed in detail records; sample was filtered to native taxa |
+| Growth habit | 20/20 | Broad categories, including trees, herbs and grasses |
+| Mature height | 7/20 (35%) | `height_mature_ft`, convert feet to metres |
+| Light suitability | 7/20 (35%) | `shade_tolerance` was Low, Medium or High; direct full-sun requirements absent |
+| Drought tolerance | 7/20 (35%) | `drought_tolerance` available |
+| Mature spread / compactness | 0/20 | Seven have growth form, orientation and vegetative spread rate; these do not measure mature width |
+| Pollinator value | 0/20 | No direct pollinator-value field in the returned characteristics |
+
+- Records with characteristics: `ACNE2`, `ACRU`, `ACOPR`, `AGHY`, `AGPE`,
+  `AMFR`, `ANGL2`. The other 13 had no characteristics. The alphabetical first
+  page is a feasibility sample, not a representative county-wide coverage estimate.
+- Examples: winter bentgrass (`AGHY`) had height 3.5 ft, medium shade tolerance,
+  low drought tolerance and bunch form. Red maple (`ACRU`) had height 68 ft.
+  Spotflower variety `ACOPR` had height 0.7 ft, high shade tolerance, low drought
+  tolerance and prostrate form. Meadow garlic (`ALCA3`) had no characteristics.
+- The [Wildflower Center meadow garlic record](https://www.wildflower.org/plants/result.php?id_plant=ALCA3)
+  supplies height, sun preference and nectar-source information missing in
+  Rootfast. Its [data-use policy](https://www.wildflower.org/plants-main/image-use-policy)
+  permits limited noncommercial automated access with caching, prohibits commercial
+  use and bulk harvesting without permission, and offers no public API. It is a
+  candidate for further evaluation, not an approved fallback. USDA PLANTS is the
+  underlying source of Rootfast characteristics, so switching to it alone may
+  not resolve these gaps.
+- The two accepted invasive-list pages were inspected, but automated ingestion,
+  name matching and validation of their completeness remain to be implemented
+  and tested in checkpoint 4a.
+- Recommendation: retain Rootfast for county-level nativity. Evaluate a
+  complementary source for missing traits, distinguish measured mature width
+  from growth-habit proxies, and define missing-value scoring before approving
+  P-004. The observed sample does not establish sufficient coverage for the
+  proposed five-factor ranking. No implementation checkpoint was started.
+- Repository validation passed using the existing synchronized environment and
+  a temporary uv cache after the normal cache path was inaccessible. With
+  `UV_CACHE_DIR=/tmp/hellstrip-uv-cache`, `uv run --no-sync ruff check .` passed,
+  `uv run --no-sync ruff format --check .` found 28 formatted files, and
+  `uv run --no-sync pytest` passed all 47 tests with the existing Planetary
+  Computer Pydantic deprecation warning.
+
+### 2026-12-25 — Milestone 4 ranking deferred
+
+- After reviewing the feasibility assessment, the human deferred P-004 ranking
+  weights. Milestone 4 will return an alphabetical list of eligible native plants
+  with available attributes, explicit missing information and source provenance.
+- Updated `Plan.md` and `Prompt.md` to reflect the revised outcome, acceptance
+  criteria, tests and UI requirements. The existing ranking-oriented API contract
+  and examples will be aligned during checkpoint 4a.
+- P-003 and P-005 remain accepted. No fallback source has been approved. Checkpoint
+  4a no longer requires a ranking decision and awaits explicit authorization.
+- Repository validation passed using the temporary uv cache and `uv run --no-sync`:
+  Ruff lint passed, all 28 Python files were formatted, and all 47 tests passed
+  with the existing Planetary Computer Pydantic deprecation warning.

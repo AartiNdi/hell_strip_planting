@@ -26,7 +26,8 @@ coverage.
 - Accept a user-selected bounding box that stays inside the search-area cap below.
 - Find suitable NAIP imagery through Microsoft Planetary Computer.
 - Detect candidate hell-strip polygons and return GeoJSON in EPSG:4326.
-- Recommend native plants suitable for the location and constrained planting area.
+- Recommend native plants for the location and display available attributes to
+  help users assess suitability for the constrained planting area.
 - Display candidate polygons and plant recommendations in the accepted Vite,
   React, and MapLibre UI beginning at checkpoint 2b.
 - Keep imagery, detection, and plant-data components modular and replaceable.
@@ -69,7 +70,8 @@ small US neighborhood area.
 3. The backend rejects oversize bounds, then locates and clips recent imagery.
 4. The detector returns candidate hell-strip polygons with useful metadata.
 5. The user selects a candidate strip.
-6. The application returns ranked native-plant recommendations for that location.
+6. The application returns eligible native plants for that location, with available
+   attributes and provenance.
 
 ## Functional requirements
 
@@ -103,17 +105,19 @@ small US neighborhood area.
 ### Plant recommendations
 
 - Resolve location context such as county and hardiness zone where available.
-- Query only a human-approved public source through a thin client interface.
-  rootfast is a candidate, not an accepted dependency.
-- Do not implement ranking until the weights in `Documentation.md` are accepted.
-  The provisional table there is not authorization.
-- Do not hardcode an invasive-species list. Exclusion uses only a human-approved
-  source. Candidate sources are the Texas Invasives plant list and the USDA PLANTS
-  Texas noxious-weed list. Until that source is approved, do not guess.
+- Query Rootfast through a thin client interface. Use only a separately
+  human-approved fallback when required plant attributes are missing.
+- Return eligible plants alphabetically by scientific name. Weighted suitability
+  ranking is deferred under P-004.
+- Do not hardcode an invasive-species list. Exclude plants listed by either the
+  Texas Department of Agriculture or the Texas Invasive Species Institute, using
+  the accepted sources in `Documentation.md`.
 - When invasive status or native status is unknown, fail closed: omit the plant and
   record the missing field.
-- Document ranking inputs, missing-data behavior, and caching.
-- Results must include provenance and the attribute values used to rank each plant.
+- Document plant attributes, missing-data behavior, and caching. Missing optional
+  attributes do not exclude an otherwise eligible plant.
+- Results must include provenance, available plant attributes and explicit missing
+  information to help users assess suitability.
 
 ### API
 
@@ -186,7 +190,7 @@ small US neighborhood area.
 - Baseline hell-strip detector returning GeoJSON.
 - Native-plant recommendation service.
 - Interactive map UI.
-- Tests for core contracts, geometry behavior, and ranking logic.
+- Tests for core contracts, geometry behavior, and plant eligibility.
 - Pilot ground-truth data and evaluation notes.
 - Current operating documentation in `Documentation.md`.
 
@@ -198,8 +202,8 @@ The project target is complete when:
 - A user can run the documented local stack and complete the primary flow for a
   small approved pilot area.
 - API responses and detector output conform to the documented schemas.
-- Plant results are native, explainable, and filtered for hell-strip constraints
-  using the accepted ranking policy and invasive-species source.
+- Plant results are locally native, checked against the accepted invasive-species
+  sources, and accompanied by available attributes for assessing suitability.
 - Required lint, formatting, and test commands pass.
 - Frontend build and checks pass once the frontend exists.
 - Known limitations and remaining risks are recorded in `Documentation.md`.
