@@ -245,7 +245,8 @@ parcel source.
 
 ## Milestone 4 — Plant recommendations
 
-**Status:** not started  
+**Status:** 4a accepted and complete; 4b awaiting authorization
+
 **Related issue:** Plant recommendation engine using rootfast
 
 ### Outcome
@@ -259,6 +260,7 @@ for consistent browsing.
 
 - Accept the plant-data source before checkpoint 4a.
 - Accept the invasive-species sources before checkpoint 4a.
+- The US Census Geocoder is accepted for county identification in checkpoint 4a.
 - P-004 is deferred and does not block implementation of this baseline.
 
 ### Checkpoint 4a — Plant backend
@@ -279,7 +281,10 @@ for consistent browsing.
 
 ### Checkpoint 4b — Recommendation UI
 
-- Selecting a candidate requests and displays eligible plants alphabetically.
+- Selecting a candidate requests and displays eligible plants alphabetically,
+  passing the selected candidate's longitude and latitude to the API.
+- Support additional pages using `next_offset`, including screened pages with no
+  eligible results when further source taxa remain.
 - The UI shows available attributes, identifies missing information and explains
   that suitability for the particular planting strip has not been assessed.
 - Empty, partial, and upstream-error responses are visible.

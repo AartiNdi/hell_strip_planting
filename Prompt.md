@@ -104,7 +104,9 @@ small US neighborhood area.
 
 ### Plant recommendations
 
-- Resolve location context such as county and hardiness zone where available.
+- Resolve the selected location's county through the US Census Geocoder and
+  include the county-level hardiness zone where available. The initial plant
+  recommendation coverage is Texas, matching the accepted invasive-species lists.
 - Query Rootfast through a thin client interface. Use only a separately
   human-approved fallback when required plant attributes are missing.
 - Return eligible plants alphabetically by scientific name. Weighted suitability

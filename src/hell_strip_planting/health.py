@@ -1,8 +1,9 @@
 """FastAPI application and API routes."""
 
+from functools import lru_cache
 from typing import Annotated, Any
 
-from fastapi import Body, Depends, FastAPI, Path, Request
+from fastapi import Body, Depends, FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -16,7 +17,7 @@ from hell_strip_planting.contracts import (
     MAX_SEARCH_SIDE_M,
     NO_COVERAGE_ERROR_EXAMPLE,
     OVERSIZE_BOUNDS_ERROR_EXAMPLE,
-    PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+    PLANT_NO_COVERAGE_ERROR_EXAMPLE,
     PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE,
     SEARCH_AREA_CRS_DESCRIPTION,
     UPSTREAM_FAILURE_ERROR_EXAMPLE,
@@ -50,6 +51,21 @@ from hell_strip_planting.imagery import (
 from hell_strip_planting.imagery.preview import (
     ImageryPreviewError,
     build_imagery_preview,
+)
+from hell_strip_planting.plants.http import (
+    CachedHttp,
+    PlantCoverageError,
+    PlantUpstreamError,
+)
+from hell_strip_planting.plants.invasive import (
+    TexasDepartmentOfAgriculture,
+    TexasInvasiveSpeciesInstitute,
+)
+from hell_strip_planting.plants.providers import CensusGeocoder, RootfastClient
+from hell_strip_planting.plants.service import (
+    DEFAULT_PLANT_PAGE_SIZE,
+    MAX_PLANT_PAGE_SIZE,
+    PlantRecommendationService,
 )
 
 app = FastAPI(
@@ -143,12 +159,12 @@ UPSTREAM_FAILURE_RESPONSE = _error_response_documentation(
         }
     },
 )
-PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_RESPONSE = _error_response_documentation(
-    "The contract is published before its owning service milestone is implemented.",
+PLANT_NO_COVERAGE_RESPONSE = _error_response_documentation(
+    "The location is outside the supported plant recommendation coverage.",
     {
-        "not_implemented": {
-            "summary": "Contract-only endpoint",
-            "value": PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+        "no_coverage": {
+            "summary": "Plant coverage unavailable",
+            "value": PLANT_NO_COVERAGE_ERROR_EXAMPLE,
         }
     },
 )
@@ -195,7 +211,7 @@ async def handle_oversize_search_area(
 async def handle_api_contract_error(
     _request: Request, error: _ApiContractError
 ) -> JSONResponse:
-    """Return a contract stub failure in the shared public error shape."""
+    """Return a service failure in the shared public error shape."""
     return JSONResponse(
         status_code=error.status_code,
         content=_error_response_body(error.code, error.message, error.details),
@@ -229,6 +245,18 @@ def get_imagery_service() -> ImageryService:
 def get_detector() -> Detector:
     """Build the replaceable raster-only baseline detector."""
     return RasterHeuristicDetector()
+
+
+@lru_cache(maxsize=1)
+def get_plant_service() -> PlantRecommendationService:
+    """Build the replaceable plant service with a shared in-process HTTP cache."""
+    http = CachedHttp()
+    return PlantRecommendationService(
+        county_resolver=CensusGeocoder(http),
+        plant_provider=RootfastClient(http),
+        regulatory_source=TexasDepartmentOfAgriculture(http),
+        ecological_source=TexasInvasiveSpeciesInstitute(http),
+    )
 
 
 def _fetch_imagery(
@@ -404,12 +432,14 @@ def search_area(
     response_model=PlantRecommendationsResponse,
     summary="Recommend plants for a selected candidate strip",
     description=(
-        "Publishes the provider-neutral recommendation contract. Plant data and "
-        "ranking remain gated on later accepted decisions."
+        "Resolves a selected location to a Texas county and screens locally native "
+        "taxa against both accepted invasive plant lists. Results are alphabetical, "
+        "with available attributes and provenance. The offset and limit apply to "
+        "native taxa examined before eligibility screening."
     ),
     responses={
         200: {
-            "description": "Ranked recommendations with inputs and provenance.",
+            "description": "Eligible native plants, location, attributes and provenance.",
             "content": {
                 "application/json": {
                     "examples": {
@@ -422,7 +452,7 @@ def search_area(
             },
         },
         422: INVALID_REQUEST_RESPONSE,
-        501: PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_RESPONSE,
+        404: PLANT_NO_COVERAGE_RESPONSE,
         502: UPSTREAM_FAILURE_RESPONSE,
     },
 )
@@ -431,17 +461,41 @@ def get_plant_recommendations(
         str,
         Path(
             min_length=1,
-            description="Stable identifier of the selected candidate strip.",
+            description="Identifier of the selected candidate in the client search result.",
         ),
     ],
-) -> PlantRecommendationsResponse:
-    """Stop at the unimplemented plant-service boundary."""
-    raise _ApiContractError(
-        status_code=501,
-        code=ErrorCode.NOT_IMPLEMENTED,
-        message=(
-            "Plant recommendations are not implemented until the plant "
-            "recommendation milestone."
+    longitude: Annotated[
+        float,
+        Query(
+            ge=-180, le=180, description="EPSG:4326 longitude of the selected location."
         ),
-        details={"strip_id": strip_id},
-    )
+    ],
+    latitude: Annotated[
+        float,
+        Query(
+            ge=-90, le=90, description="EPSG:4326 latitude of the selected location."
+        ),
+    ],
+    service: Annotated[PlantRecommendationService, Depends(get_plant_service)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[
+        int, Query(ge=1, le=MAX_PLANT_PAGE_SIZE)
+    ] = DEFAULT_PLANT_PAGE_SIZE,
+) -> PlantRecommendationsResponse:
+    """Return eligible plants for explicit coordinates, independent of search IDs."""
+    try:
+        return service.recommend(strip_id, longitude, latitude, offset, limit)
+    except PlantCoverageError as error:
+        raise _ApiContractError(
+            status_code=404, code=ErrorCode.NO_COVERAGE, message=str(error)
+        ) from error
+    except PlantUpstreamError as error:
+        raise _ApiContractError(
+            status_code=502,
+            code=ErrorCode.UPSTREAM_FAILURE,
+            message="A plant-data source could not complete the required checks.",
+            details={
+                "stage": error.stage,
+                **({"reason": error.reason} if error.reason else {}),
+            },
+        ) from error

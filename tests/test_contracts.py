@@ -13,7 +13,7 @@ from hell_strip_planting.contracts import (
     INVALID_REQUEST_ERROR_EXAMPLE,
     NO_COVERAGE_ERROR_EXAMPLE,
     OVERSIZE_BOUNDS_ERROR_EXAMPLE,
-    PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+    PLANT_NO_COVERAGE_ERROR_EXAMPLE,
     PLANT_RECOMMENDATIONS_RESPONSE_EXAMPLE,
     UPSTREAM_FAILURE_ERROR_EXAMPLE,
     WGS84_SPHERE_RADIUS_M,
@@ -110,11 +110,11 @@ def test_search_area_just_over_cap_is_rejected() -> None:
         enforce_search_area_cap(bbox)
 
 
-def test_plant_recommendations_stop_at_service_boundary() -> None:
+def test_plant_recommendations_require_coordinates() -> None:
     response = client.get("/api/strips/strip-001/plants")
 
-    assert response.status_code == 501
-    assert response.json() == PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE
+    assert response.status_code == 422
+    assert response.json() == INVALID_REQUEST_ERROR_EXAMPLE
 
 
 def test_published_examples_validate_against_contract_models() -> None:
@@ -128,7 +128,7 @@ def test_published_examples_validate_against_contract_models() -> None:
         OVERSIZE_BOUNDS_ERROR_EXAMPLE,
         NO_COVERAGE_ERROR_EXAMPLE,
         UPSTREAM_FAILURE_ERROR_EXAMPLE,
-        PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE,
+        PLANT_NO_COVERAGE_ERROR_EXAMPLE,
     ):
         ErrorResponse.model_validate(example)
 
@@ -210,12 +210,17 @@ def test_openapi_publishes_contracts_and_checked_examples() -> None:
     assert set(
         plant_error_responses["422"]["content"]["application/json"]["examples"]
     ) == {"invalid_request"}
+    assert set(plant_error_responses) == {"200", "404", "422", "502"}
     assert (
-        plant_error_responses["501"]["content"]["application/json"]["examples"][
-            "not_implemented"
+        plant_error_responses["404"]["content"]["application/json"]["examples"][
+            "no_coverage"
         ]["value"]
-        == PLANT_RECOMMENDATIONS_NOT_IMPLEMENTED_ERROR_EXAMPLE
+        == PLANT_NO_COVERAGE_ERROR_EXAMPLE
     )
+    plant_parameters = paths["/api/strips/{strip_id}/plants"]["get"]["parameters"]
+    assert {
+        parameter["name"] for parameter in plant_parameters if parameter["required"]
+    } == {"strip_id", "longitude", "latitude"}
 
     assert "EPSG:4326" in schema["info"]["description"]
     assert "crs" not in AREA_SEARCH_RESPONSE_EXAMPLE

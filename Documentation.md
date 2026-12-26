@@ -7,12 +7,14 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 3 complete; no Milestone 4 checkpoint authorized
+**Active milestone:** Milestone 4; checkpoint 4a accepted and complete
 
-**Overall state:** Checkpoints 3a, 3b, and 3c are accepted and complete.
+**Overall state:** Milestone 3 and checkpoint 4a are accepted and complete.
+Checkpoint 4a passed fixture-based validation and the human-run API retest.
 
-**Next action:** Authorize checkpoint 4a. P-003 and P-005 are accepted, and P-004
-is deferred by human decision. Any fallback plant-data source requires separate
+**Next action:** Explicitly authorize checkpoint 4b. P-003 and P-005 are accepted,
+P-004 is deferred, and D-014
+approves the US Census Geocoder. Any fallback plant-data source requires separate
 approval.
 
 ## Milestone status
@@ -27,8 +29,8 @@ approval.
 | 3a — Detector backend | complete | Accepted after review; replaceable NDVI and geometry detector, working area-search API, and 10 deterministic tests |  |
 | 3b — Detection UI | complete | Human-accepted candidate search, selectable MapLibre polygons, fixture-based UI tests, and browser-verified rendering |  |
 | 3c — Pilot inspection | complete | Human-accepted D-009 live 2024 NAIP preview and five candidate polygons; browser-verified selection and toggles, saved GeoJSON, and passing validation |  |
-| 4a — Plant backend | not started | Plant-data feasibility sample recorded; P-003 and P-005 accepted; P-004 deferred | Authorize 4a |
-| 4b — Recommendation UI | not started | No implementation evidence | Accept 4a |
+| 4a — Plant backend | complete | Human-accepted location-based plant API; both invasive-list checks, attributes, pagination, provenance, caching, 30 plant tests and successful live API retest |  |
+| 4b — Recommendation UI | not started | No implementation evidence | Authorize 4b |
 | 4c — Plant live smoke | not started | No implementation evidence | Accept 4b |
 | 5 — UX hardening | not started | No implementation evidence | Complete 2b, 3b, and 4b |
 | 6 — Ground truth | not started | No implementation evidence | Approve pilot blocks and provenance |
@@ -209,6 +211,19 @@ type definitions.
 **Consequence:** Checkpoint 2b may create the locked `frontend/` project and mocked
 UI tests. It must not add a drawing plugin, choose an external basemap provider,
 make live Planetary Computer calls in automated tests, or begin checkpoint 2c.
+
+### D-014 — Checkpoint 4a county identification and dependencies
+
+**Status:** accepted
+
+**Decision:** Use the [US Census Geocoder](https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html)
+to identify the county from a selected candidate's coordinates. Use Rootfast and
+both sources accepted in P-005 for plant recommendations. Use existing production
+dependencies and the Python standard library. P-004 remains deferred.
+
+**Consequence:** Checkpoint 4a is authorized. No additional production packages
+or fallback provider are approved. The Texas invasive lists limit initial plant
+coverage to Texas counties. Checkpoints 4b and 4c require separate authorization.
 
 ## Accepted technology decisions
 
@@ -485,6 +500,30 @@ and returned polygons align with the same underlying raster.
 The saved GeoJSON represents detector predictions for inspection. Ground-truth
 labels, calibrated confidence, and accuracy metrics require later evaluation.
 
+### 2026-12-25 — Checkpoint 4a validation
+
+Commands used `UV_CACHE_DIR=/tmp/hellstrip-uv-cache` because the default uv cache
+was inaccessible in the local task environment. The locked environment was
+synchronized offline before final validation.
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked --offline` | passed | 70 packages resolved, 68 checked |
+| `uv run --no-sync ruff check .` | passed | All checks passed |
+| `uv run --no-sync ruff format --check .` | passed | 34 files already formatted |
+| `uv run --no-sync mypy src tests` | passed | No issues in 22 source files |
+| `uv run --no-sync pytest` | passed with existing warning | 76 tests passed, including 29 new plant tests; existing Planetary Computer Pydantic deprecation warning |
+| `uv build --wheel --offline --out-dir /tmp/hellstrip-4a-wheel` | passed | Wheel includes `plants/tda_list.json` and the plant modules |
+| `uv run --no-sync npm run lint` | passed | ESLint reported no issues |
+| `uv run --no-sync npm run test` | passed | 17 existing frontend tests passed |
+| `uv run --no-sync npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run --no-sync npm run build` | passed with existing warning | Main JavaScript 1,304.28 kB; existing MapLibre chunk-size warning |
+
+Plant tests use fixture responses and a synthetic PDF. No automated test makes
+external HTTP calls. The official TDA PDF was separately inspected to prepare the
+source transcription. A live end-to-end plant search and browser integration
+remain scoped to checkpoints 4b and 4c.
+
 Use this format for future validation entries:
 
 ```text
@@ -513,10 +552,12 @@ curl -X POST http://127.0.0.1:8000/api/imagery/search \
 curl -X POST http://127.0.0.1:8000/api/areas/search \
   -H 'Content-Type: application/json' \
   -d '{"bbox":[-95.4115,30.2165,-95.4105,30.2175],"year":2024}'
+curl 'http://127.0.0.1:8000/api/strips/strip-001/plants?longitude=-95.411&latitude=30.217&limit=10'
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest tests/test_imagery.py
 uv run pytest tests/test_detection.py
+uv run pytest tests/test_plants.py
 uv run pytest
 cd frontend
 npm ci
@@ -562,7 +603,7 @@ The integrated demonstration is not available yet. When implemented, verify:
   no evidence of a catalog-query or item-selection defect to repair. Monitor for a
   recurrence before attributing it to provider behavior. Rootfast county lookup
   and detail queries succeeded during the feasibility assessment below, but
-  ranking-attribute coverage is limited and checkpoint 4c remains unstarted.
+  plant-attribute coverage is limited and checkpoint 4c remains unstarted.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
   Live inspection in 3c found predominantly trees and shadows; none of the five
   detected candidates could be confirmed as sidewalk-to-curb strips from the
@@ -575,10 +616,21 @@ The integrated demonstration is not available yet. When implemented, verify:
   surfaces. Default thresholds are NDVI 0.2, area 2–2,500 m², width 0.5–15 m, and
   elongation 1.5. Confidence is 70% NDVI strength and 30% elongation, capped from
   0 to 1, and is not a calibrated probability.
-- The plant-recommendation success contract remains a `501 not_implemented` stub
-  until its service checkpoint is accepted. `POST /api/areas/search` now composes
-  bounded imagery and detection; `POST /api/imagery/search` remains the safe
-  metadata-only imagery endpoint.
+- The plant-recommendation endpoint supports Texas county-based eligibility
+  screening. The frontend integration and live end-to-end verification remain
+  pending checkpoints 4b and 4c. Rootfast provides no direct mature-width or
+  pollinator-value fields in the inspected data. The API discloses missing
+  attributes and makes no claim of site-specific planting suitability.
+- The TDA regulatory list is published as a PDF. Its reviewed transcription is
+  verified against the PDF's SHA-256 digest. If the current PDF changes, plant
+  screening returns `502 upstream_failure` at `tda_list` until the transcription
+  and digest are reviewed and updated. Changes to the TISI page structure also
+  fail closed. An absent name means only that it was absent from the checked
+  lists, and scientific-name resolution is limited to the available synonyms.
+- Rootfast applies request quotas and a shared daily allowance. A source page
+  contains at most 20 taxa and each eligible taxon may require a detail and a
+  synonym request. The in-memory cache reduces repeat requests; provider outages
+  or rate-limit failures affecting mandatory checks return an upstream error.
 - Paused GitHub workflows can still diverge from this harness if they are re-enabled
   without a new decision.
 - The production frontend build passes but reports a large-chunk warning because
@@ -989,3 +1041,98 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Repository validation passed using the temporary uv cache and `uv run --no-sync`:
   Ruff lint passed, all 28 Python files were formatted, and all 47 tests passed
   with the existing Planetary Computer Pydantic deprecation warning.
+
+### 2026-12-25 — Checkpoint 4a plant backend ready for review
+
+- Human authorized checkpoint 4a on `milestone4`, accepting the US Census
+  Geocoder for county identification (D-014) and retaining the accepted plant
+  and invasive-species sources. Ranking remains deferred; dependencies are unchanged.
+- Added typed, replaceable county, Rootfast and invasive-list clients under
+  `src/hell_strip_planting/plants/`. The service resolves the selected coordinates
+  through the Census Geocoder, checks exact Texas county nativity in both the
+  Rootfast county listing and plant detail, and checks scientific names and
+  available synonyms against the two invasive lists. Conflicting or unknown
+  native status and unresolved identity are omitted. Genus-wide listings match
+  every species in that genus. Infraspecific listings are conservatively checked
+  at species level, which can omit taxa whose status differs by variety.
+- Replaced the `GET /api/strips/{strip_id}/plants` stub. The API requires explicit
+  EPSG:4326 `longitude` and `latitude` query coordinates because strip IDs are
+  local to each area-search result, not persistent location identifiers. It
+  supports `offset` and `limit` (1–20, default 10). `source_total` counts native
+  taxon records before screening and `next_offset` advances by the number of
+  examined records even if all are omitted. Results are alphabetical by
+  scientific name and include descriptive attributes, missing fields, counts of
+  omitted records and source provenance. The county-centroid hardiness zone is
+  optional context and is not used to screen plants.
+- Converts available mature height from feet to metres. Growth habit, growth
+  form, shade tolerance and drought tolerance are reported as provided. Mature
+  width and pollinator value are nullable because no direct approved-source
+  values were identified. Missing descriptive attributes do not exclude an
+  otherwise eligible plant; the API does not calculate scores or weights.
+- The [TDA official list page](https://texasagriculture.gov/Regulatory-Programs/Plant-Quality/Noxious-and-Invasive-Plants)
+  links to a two-page PDF, Figure 4 TAC §19.300(a). Inspected the exact PDF and
+  transcribed its 28 unique botanical names (32 rows including duplicates) into
+  `src/hell_strip_planting/plants/tda_list.json`, with source reference, review
+  date and SHA-256 digest. At runtime the adapter follows the current official
+  link and checks the PDF bytes against that digest before using the transcription.
+  A changed PDF, failed download or invalid transcription fails closed. To
+  refresh, review both pages of the new official PDF, update the unique botanical
+  names, source URL, review date and digest together, and rerun the fixture tests.
+  The PDF itself is not committed and no PDF runtime dependency was added.
+- The [TISI published index](https://tsusinvasives.org/database/invasive-plants.html)
+  is parsed from its invasive plant section using the standard-library HTML
+  parser, with section completion and scientific-name validation. Each successful
+  plant result records both source URLs, the list revision digests and the
+  `not_listed` outcome. This indicates absence from the checked lists, not an
+  independent determination that the species can never be invasive.
+- Provider requests have a 10-second timeout and an 8 MiB response-size cap.
+  Up to 512 successfully parsed HTTP responses are cached in memory for one
+  hour, keyed by URL; expired results and failures are not reused. Concurrent
+  requests share the cache. Census lookup failures, malformed required data or
+  unavailable mandatory list checks produce the shared `502 upstream_failure`
+  response with a source stage. Locations outside Texas or without a uniquely
+  identified county return `404 no_coverage`. Missing hardiness information
+  is disclosed without excluding plants.
+- Updated the typed response and OpenAPI examples, the API contract tests, and
+  the user-facing README with a curl example and pagination semantics. The
+  frontend remains unchanged. Recorded validation above: 76 backend tests and
+  17 existing frontend tests passed; lint, format, mypy, frontend type-check and
+  build also passed. No live plant recommendation run was claimed. Stopped for
+  human review of 4a before starting 4b.
+
+### 2026-12-25 — Checkpoint 4a TDA lookup follow-up
+
+- Human testing returned the shared `502 upstream_failure` with stage `tda_list`.
+  A direct adapter probe in the task environment failed DNS resolution of the
+  official TDA host, so the exact cause of the user-run request remains unverified.
+- Fixed URL encoding for published PDF links containing spaces and non-ASCII
+  characters. Added safe TDA failure reasons distinguishing the listing page,
+  link format, PDF download, changed or invalid PDF, and local snapshot errors.
+  The checksum and eligibility checks remain enforced.
+- Added a regression test for the published PDF filename format. With the
+  temporary uv cache, Ruff lint and formatting passed, mypy passed and all 77
+  backend tests passed (30 plant tests). The existing deprecation warning remains.
+  Human retest after restarting the backend is pending.
+
+### 2026-12-26 — Checkpoint 4a user-run API retest passed
+
+- Human reran the Swagger UI plant request and reported HTTP 200 after the TDA
+  link-encoding fix. Validated the supplied JSON against `PlantRecommendationsResponse`.
+- Confirmed Montgomery County (FIPS 48339), county-centroid hardiness zone 9a,
+  683 source taxa, 10 alphabetically ordered eligible results, offset 0 and
+  next offset 10. All ten records contained native-status, synonym and both
+  invasive-list check outcomes. The TDA revision matched the reviewed PDF digest.
+- Six records lacked height, shade tolerance, drought tolerance and growth form;
+  all ten lacked mature width and pollinator value. Each missing-attribute list
+  matched the null values returned. No taxa were omitted in this sample.
+- This resolves the observed TDA lookup failure for the tested request. Formal
+  checkpoint 4a acceptance and the checkpoint 4b/4c work remain pending.
+
+### 2026-12-26 — Checkpoint 4a accepted
+
+- Human accepted checkpoint 4a after reviewing the implementation and successful
+  live Swagger API retest. The latest backend validation passed all 77 tests,
+  including 30 plant tests.
+- Marked checkpoint 4a complete. Milestone 4 continues with checkpoint 4b,
+  awaiting explicit authorization. Weighted ranking remains deferred and the
+  formal live browser smoke remains scoped to checkpoint 4c.
