@@ -46,13 +46,18 @@ acquisition year. The local development server forwards API requests to port 800
   candidate polygons overlaid. Use the map layer controls to show or hide imagery
   and polygons independently. Select a polygon on the map or choose its ID from
   the list to inspect its area, estimated width, and heuristic confidence on a
-  0–1 scale.
+  0–1 scale. The selected candidate also displays eligible native plants for its
+  location, with available characteristics and missing-data indicators. Open
+  **Plant sources** to see provenance, or choose **Load more plants** for further
+  results.
 - Choose **Search NAIP imagery** to inspect the footprint and clipped-raster
   metadata on a plain map background.
 
 The detector estimates candidates from vegetation and shape in the raster.
 Verify sidewalks, curbs, and planting suitability on site. Plant recommendations
-are currently available through the API for locations in Texas.
+currently cover Texas counties. They describe locally native plants screened
+against both accepted invasive lists and include available attributes for
+assessing suitability at the selected site.
 
 ## Check that the application is running
 

@@ -1,9 +1,11 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +13,7 @@ import { App } from "./App";
 import type { CandidateCollection, ImageryPreview, PolygonGeometry } from "./api";
 import type { PreviewStatus } from "./FootprintMap";
 import { candidateFixture, previewFixture } from "./test/detectionFixture";
+import { plantEmptyPage, plantFirstPage, plantLastPage } from "./test/plantFixture";
 
 vi.mock("./FootprintMap", () => ({
   FootprintMap: ({
@@ -253,9 +256,11 @@ describe("candidate search", () => {
   });
 
   it("posts the submitted bounds and year, then synchronizes map and list selection", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(response(200, {
-      ...candidateFixture, preview: previewFixture,
-    }));
+    const fetchMock = vi.fn((path: string) => Promise.resolve(response(200,
+      path.startsWith("/api/strips/")
+        ? { ...plantFirstPage, strip_id: path.includes("strip-002") ? "strip-002" : "strip-001" }
+        : { ...candidateFixture, preview: previewFixture },
+    )));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
@@ -285,16 +290,28 @@ describe("candidate search", () => {
     expect(screen.getByText("2.4 m")).toBeInTheDocument();
     expect(screen.getByText("0.72 on a 0–1 scale")).toBeInTheDocument();
     expect(screen.getByText(/raster-only detector/i)).toBeInTheDocument();
+    expect(await screen.findByText("prairie acacia")).toBeInTheDocument();
+    const firstRequest = new URL(fetchMock.mock.calls[1][0], "http://localhost");
+    expect(firstRequest.pathname).toBe("/api/strips/strip-001/plants");
+    expect(Number(firstRequest.searchParams.get("longitude"))).toBeCloseTo(-95.41125, 8);
+    expect(Number(firstRequest.searchParams.get("latitude"))).toBeCloseTo(30.21662, 8);
+    expect(firstRequest.searchParams.get("offset")).toBe("0");
 
     fireEvent.click(second);
     expect(first).toHaveAttribute("aria-pressed", "false");
     expect(second).toHaveAttribute("aria-pressed", "true");
     expect(map).toHaveAttribute("data-selected", "strip-002");
     expect(screen.getByText("64 m²")).toBeInTheDocument();
+    await screen.findByText("prairie acacia");
+    const secondRequest = new URL(fetchMock.mock.calls[2][0], "http://localhost");
+    expect(secondRequest.pathname).toBe("/api/strips/strip-002/plants");
+    expect(Number(secondRequest.searchParams.get("longitude"))).toBeCloseTo(-95.41075, 8);
+    expect(Number(secondRequest.searchParams.get("latitude"))).toBeCloseTo(30.21683, 8);
 
     fireEvent.click(screen.getByRole("button", { name: "Click map background" }));
     expect(second).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByText("Heuristic confidence")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Native plant recommendations" })).not.toBeInTheDocument();
 
     fireEvent.click(first);
     detect();
@@ -383,7 +400,9 @@ describe("candidate search", () => {
   });
 
   it("preserves selectable candidates if a preview is absent", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(200, candidateFixture)));
+    vi.stubGlobal("fetch", vi.fn((path: string) => Promise.resolve(response(200,
+      path.startsWith("/api/strips/") ? plantFirstPage : candidateFixture,
+    ))));
     render(<App />);
     detect();
 
@@ -391,5 +410,191 @@ describe("candidate search", () => {
     expect(screen.getByRole("checkbox", { name: "NAIP imagery" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "strip-001" }));
     expect(screen.getByText("48.2 m²")).toBeInTheDocument();
+    expect(await screen.findByText("prairie acacia")).toBeInTheDocument();
+  });
+});
+
+describe("plant recommendations", () => {
+  function mockPlantRequests(handler: (url: URL, init?: RequestInit) => Promise<Response>) {
+    const fetchMock = vi.fn((path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/strips/")) return handler(new URL(path, "http://localhost"), init);
+      return Promise.resolve(response(200, { ...candidateFixture, preview: previewFixture }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  async function searchAndSelect() {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Find candidate strips" }));
+    fireEvent.click(await screen.findByRole("button", { name: "strip-001" }));
+  }
+
+  it("shows loading, location, attributes, explicit missing fields and source provenance", async () => {
+    let finish!: (value: Response) => void;
+    mockPlantRequests(() => new Promise((resolve) => { finish = resolve; }));
+    await searchAndSelect();
+    expect(screen.getByText("Loading native plants…")).toBeInTheDocument();
+
+    finish(response(200, plantFirstPage));
+    const panel = await screen.findByRole("region", { name: "Native plant recommendations" });
+    await within(panel).findByText("Montgomery County, TX");
+    expect(within(panel).getByText("9a")).toBeInTheDocument();
+    expect(within(panel).getByText("Suitability for this particular planting strip has not been assessed.")).toBeInTheDocument();
+    const [first, second] = Array.from(screen.getByRole("list", { name: "Eligible native plants" }).children) as HTMLElement[];
+    expect(within(first).getByRole("heading", { name: "prairie acacia" })).toBeInTheDocument();
+    expect(within(first).getAllByText("Not available")).toHaveLength(6);
+    expect(within(second).getByText("winter bentgrass")).toBeInTheDocument();
+    expect(within(second).getByText("1.067 m")).toBeInTheDocument();
+    expect(within(second).getByText("Bunch")).toBeInTheDocument();
+    expect(within(second).getAllByText("Not available")).toHaveLength(2);
+    fireEvent.click(within(second).getByText("Plant sources"));
+    expect(within(second).getByRole("link", { name: "Texas Department of Agriculture" })).toHaveAttribute(
+      "href", "https://texasagriculture.gov/Regulatory-Programs/Plant-Quality/Noxious-and-Invasive-Plants",
+    );
+    expect(within(second).getByRole("link", { name: "Texas Invasive Species Institute" })).toBeInTheDocument();
+    expect(within(second).getByText("County native status confirmed")).toBeInTheDocument();
+    expect(within(second).getByText("Scientific-name synonyms checked")).toBeInTheDocument();
+    expect(within(panel).getByText("2 eligible plants shown")).toBeInTheDocument();
+    expect(within(panel).getByText("10 of 22 native taxon records examined")).toBeInTheDocument();
+  });
+
+  it("continues across a screened-out page and appends the last eligible plants", async () => {
+    const offsets: number[] = [];
+    mockPlantRequests(async (url) => {
+      const offset = Number(url.searchParams.get("offset"));
+      offsets.push(offset);
+      return response(200, offset === 0 ? plantFirstPage : offset === 10 ? plantEmptyPage : plantLastPage);
+    });
+    await searchAndSelect();
+    await screen.findByText("prairie acacia");
+    expect(screen.getByText("Excluded 8 (2 native status, 4 invasive status, 2 unresolved identity).")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load more plants" }));
+    expect(await screen.findByText("No eligible plants on this page. More native taxa remain to check.")).toBeInTheDocument();
+    expect(screen.getByText("prairie acacia")).toBeInTheDocument();
+    expect(screen.getByText("20 of 22 native taxon records examined")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load more plants" }));
+    expect(await screen.findByText("meadow garlic")).toBeInTheDocument();
+    expect(screen.getByText("3 eligible plants shown")).toBeInTheDocument();
+    expect(screen.getByText("22 of 22 native taxon records examined")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more plants" })).not.toBeInTheDocument();
+    expect(offsets).toEqual([0, 10, 20]);
+  });
+
+  it("distinguishes a completed empty catalogue from an unavailable location", async () => {
+    mockPlantRequests(async () => response(200, {
+      ...plantFirstPage, source_total: 0, next_offset: null,
+      omissions: { native_status: 0, invasive_status: 0, identity: 0 }, recommendations: [],
+    }));
+    await searchAndSelect();
+    expect(await screen.findByText("No eligible native plants found in the checked county catalogue.")).toBeInTheDocument();
+    expect(screen.queryByText("Plant recommendations unavailable")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more plants" })).not.toBeInTheDocument();
+  });
+
+  it("offers the next page even when the initial screened page is empty", async () => {
+    mockPlantRequests(async (url) => response(200, Number(url.searchParams.get("offset")) === 0
+      ? { ...plantEmptyPage, offset: 0, next_offset: 10, source_total: 11 }
+      : {
+          ...plantLastPage, offset: 10, source_total: 11,
+          omissions: { native_status: 0, invasive_status: 0, identity: 0 },
+          location: { ...plantLastPage.location, hardiness_zone: null },
+          recommendations: [{ ...plantLastPage.recommendations[0], common_name: null }],
+        },
+    ));
+    await searchAndSelect();
+    expect(await screen.findByText("0 eligible plants shown")).toBeInTheDocument();
+    expect(screen.getByText("No eligible plants on this page. More native taxa remain to check.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load more plants" }));
+    expect(await screen.findByRole("heading", { name: "Allium canadense L." })).toBeInTheDocument();
+    expect(screen.getByText("1 eligible plant shown")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more plants" })).not.toBeInTheDocument();
+  });
+
+  it("shows the backend location coverage error without removing candidate details", async () => {
+    mockPlantRequests(async () => response(404, {
+      error: { code: "no_coverage", message: "Plant recommendations currently cover Texas counties only.", details: {} },
+    }));
+    await searchAndSelect();
+    expect(await screen.findByText("Plant recommendations currently cover Texas counties only.")).toBeInTheDocument();
+    expect(screen.getByText("48.2 m²")).toBeInTheDocument();
+    expect(screen.queryByText("No eligible native plants found in the checked county catalogue.")).not.toBeInTheDocument();
+  });
+
+  it("shows an actionable upstream error and retries on the same page", async () => {
+    const offsets: string[] = [];
+    mockPlantRequests(async (url) => {
+      offsets.push(url.searchParams.get("offset") ?? "");
+      return offsets.length === 1
+        ? response(502, { error: { code: "upstream_failure", message: "Provider failed", details: { stage: "tda_list", reason: "pdf_changed_or_invalid" } } })
+        : response(200, plantFirstPage);
+    });
+    await searchAndSelect();
+    expect(await screen.findByText("The Texas regulatory list could not be verified. The source needs review before plants can be recommended.")).toBeInTheDocument();
+    expect(screen.queryByText("Provider failed")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry plant recommendations" }));
+    expect(await screen.findByText("prairie acacia")).toBeInTheDocument();
+    expect(offsets).toEqual(["0", "0"]);
+  });
+
+  it("retains loaded recommendations if a later page fails and retries that offset", async () => {
+    const offsets: number[] = [];
+    mockPlantRequests(async (url) => {
+      const offset = Number(url.searchParams.get("offset"));
+      offsets.push(offset);
+      if (!offset) return response(200, plantFirstPage);
+      if (offsets.length === 2) throw new TypeError("network");
+      return response(200, plantEmptyPage);
+    });
+    await searchAndSelect();
+    await screen.findByText("winter bentgrass");
+    fireEvent.click(screen.getByRole("button", { name: "Load more plants" }));
+    expect(await screen.findByText("Plant recommendations unavailable")).toBeInTheDocument();
+    expect(screen.getByText("winter bentgrass")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry plant recommendations" }));
+    expect(await screen.findByText("No eligible plants on this page. More native taxa remain to check.")).toBeInTheDocument();
+    expect(offsets).toEqual([0, 10, 10]);
+    expect(screen.getByText("2 eligible plants shown")).toBeInTheDocument();
+  });
+
+  it("cancels stale requests when switching candidates and ignores late responses", async () => {
+    let finishFirst!: (value: Response) => void;
+    let signal: AbortSignal | null | undefined;
+    mockPlantRequests((url, init) => {
+      if (url.pathname.includes("strip-001")) {
+        signal = init?.signal;
+        return new Promise((resolve) => { finishFirst = resolve; });
+      }
+      return Promise.resolve(response(200, {
+        ...plantLastPage, strip_id: "strip-002", offset: 0, source_total: 1,
+        omissions: { native_status: 0, invasive_status: 0, identity: 0 },
+      }));
+    });
+    await searchAndSelect();
+    expect(screen.getByText("Loading native plants…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "strip-002" }));
+    expect(await screen.findByText("meadow garlic")).toBeInTheDocument();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => { finishFirst(response(200, plantFirstPage)); });
+    expect(screen.queryByText("prairie acacia")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Click map background" }));
+    expect(screen.queryByText("meadow garlic")).not.toBeInTheDocument();
+  });
+
+  it("cancels a pending request when a new search can reuse the same strip ID", async () => {
+    let finish!: (value: Response) => void;
+    let signal: AbortSignal | null | undefined;
+    mockPlantRequests((_url, init) => {
+      signal = init?.signal;
+      return new Promise((resolve) => { finish = resolve; });
+    });
+    await searchAndSelect();
+    expect(screen.getByText("Loading native plants…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Find candidate strips" }));
+    expect(await screen.findByRole("button", { name: "strip-001" })).toHaveAttribute("aria-pressed", "false");
+    expect(signal?.aborted).toBe(true);
+    await act(async () => { finish(response(200, plantFirstPage)); });
+    expect(screen.queryByRole("heading", { name: "Native plant recommendations" })).not.toBeInTheDocument();
   });
 });

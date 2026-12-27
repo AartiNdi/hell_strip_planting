@@ -245,7 +245,7 @@ parcel source.
 
 ## Milestone 4 — Plant recommendations
 
-**Status:** 4a accepted and complete; 4b awaiting authorization
+**Status:** 4a and 4b accepted and complete; 4c awaiting authorization
 
 **Related issue:** Plant recommendation engine using rootfast
 
