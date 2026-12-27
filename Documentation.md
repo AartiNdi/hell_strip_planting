@@ -7,14 +7,13 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 4; checkpoint 4b accepted and complete
+**Active milestone:** Milestone 4 accepted and complete
 
-**Overall state:** Milestone 3 and checkpoints 4a and 4b are accepted and complete.
-Checkpoint 4b passed automated validation, browser fixture verification, and human testing.
+**Overall state:** Milestones 0–4 are accepted and complete. Checkpoint 4c passed
+the live D-009 API and browser smoke checks and all required validation.
 
-**Next action:** Explicitly authorize checkpoint 4c. P-004 remains deferred.
-Any fallback plant-data source requires
-separate approval.
+**Next action:** Explicitly authorize Milestone 5.
+P-004 remains deferred. Any fallback plant-data source requires separate approval.
 
 ## Milestone status
 
@@ -30,8 +29,8 @@ separate approval.
 | 3c — Pilot inspection | complete | Human-accepted D-009 live 2024 NAIP preview and five candidate polygons; browser-verified selection and toggles, saved GeoJSON, and passing validation |  |
 | 4a — Plant backend | complete | Human-accepted location-based plant API; both invasive-list checks, attributes, pagination, provenance, caching, 30 plant tests and successful live API retest |  |
 | 4b — Recommendation UI | complete | Human-accepted plant panel, interior location, provenance, pagination, missing-data and error states; 30 frontend tests, browser fixture verification and human testing |  |
-| 4c — Plant live smoke | not started | No implementation evidence | Authorize 4c |
-| 5 — UX hardening | not started | No implementation evidence | Complete 2b, 3b, and 4b |
+| 4c — Plant live smoke | complete | Human-accepted live D-009 plant pages, fresh provider verification, eligibility and attribute audit of 20 taxa, browser smoke, and passing validation |  |
+| 5 — UX hardening | not started | No implementation evidence | Authorize 5 |
 | 6 — Ground truth | not started | No implementation evidence | Approve pilot blocks and provenance |
 | 7 — Integrated review | not started | No implementation evidence | Complete preceding milestones |
 
@@ -544,6 +543,139 @@ environments. Frontend commands were run inside `frontend/`.
 The fixture browser page and its temporary entry script were removed. No live
 imagery or plant-provider requests were made. Checkpoint 4c remains unstarted.
 
+### 2026-12-26 — Checkpoint 4c live pilot and validation
+
+The live checks used the local backend at `127.0.0.1:8000` and frontend at
+`127.0.0.1:5173`, running from the `milestone4c` project. Automated validation
+used the existing locked environments and `UV_CACHE_DIR=/tmp/hellstrip-uv-cache`.
+Frontend commands ran inside `frontend/`.
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| Live plant API, D-009 strip-003, offsets 0 and 10 (10 taxa per page) | passed | HTTP 200 for both pages; 20 eligible records, 683 county source taxa, next offset 20; both responses conform to the typed contract |
+| Fresh service check of offset 0 with a new in-memory cache | passed | All four approved providers responded; 26 outbound calls (22 Rootfast, 2 TDA, 1 TISI, 1 Census); result matched the captured HTTP response exactly |
+| Live browser smoke at `http://127.0.0.1:5173/` | passed | D-009 year 2024 returned the expected 169 × 193 px NAIP image and five candidates. Selecting strip-003 displayed its purple overlay, measures, county context, ten plants, and source links. Load more appended ten further records; console showed no errors or warnings. |
+| `uv sync --locked --offline` | passed | 70 packages resolved, 68 checked |
+| `uv run --no-sync ruff check .` | passed | All checks passed |
+| `uv run --no-sync ruff format --check .` | passed | 34 Python files formatted |
+| `uv run --no-sync mypy src tests` | passed | No issues in 22 source files |
+| `uv run --no-sync pytest` | passed with existing warning | 77 backend tests passed, including 30 plant tests; existing Planetary Computer Pydantic deprecation warning |
+| `uv run --no-sync npm run lint` | passed | ESLint reported no issues |
+| `uv run --no-sync npm run test` | passed | 30 frontend tests passed |
+| `uv run --no-sync npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run --no-sync npm run build` | passed with existing warning | Main JavaScript 1,311.96 kB (369.96 kB gzip); existing MapLibre chunk-size warning |
+
+#### D-009 live plant search and eligibility
+
+- Tested on December 26, 2026, local time (CST), at approximately 18:59–19:02.
+  Used the accepted Woodloch bounds and 2024 year to match checkpoint 3c. The
+  selected strip-003 has area 121.68 m², estimated width 12.362 m, and heuristic
+  confidence 0.075526. The aerial image and low confidence still warrant the
+  earlier caution that this is an unconfirmed candidate near vegetation.
+- The direct API query used the interior coordinate calculated from the saved
+  3c strip-003 geometry: longitude `-95.4114757629828`, latitude `30.2170590005`.
+  The browser independently selected strip-003 in the live search result.
+
+```bash
+curl 'http://127.0.0.1:8000/api/strips/strip-003/plants?longitude=-95.4114757629828&latitude=30.2170590005&offset=0&limit=10'
+curl 'http://127.0.0.1:8000/api/strips/strip-003/plants?longitude=-95.4114757629828&latitude=30.2170590005&offset=10&limit=10'
+```
+
+- Both pages returned Montgomery County, Texas (FIPS `48339`) and approximate
+  county-centroid hardiness zone `9a`. Rootfast reported 683 county-native taxon
+  records before screening. The bounded sample examined the first 20 in
+  alphabetical order; 20 passed screening, with zero native-status,
+  invasive-list or identity omissions. These are source taxon records, including
+  multiple infraspecific varieties (20 different scientific names and 15
+  distinct common names). Eligibility of the remaining catalogue was not assessed.
+  The returned Rootfast/USDA symbols were `ACAN11`, `ACANH2`, `ACGR2`, `ACMO4`,
+  `ACRH`, `ACNE2`, `ACRU`, `ACOP`, `ACOPR`, `AGHY` on the first page and
+  `AGPE`, `ALCA3`, `ALCAC`, `ALCAM`, `AMHY`, `AMBU`, `AMFR`, `AMBR2`, `ANMI4`,
+  `ANGL2` on the second page.
+- All 20 results passed typed-response validation, had exact county-native status,
+  recorded scientific-name synonym checks and included both accepted invasive-list
+  outcomes. Scientific-name ordering across both pages was correct. Every
+  missing-attribute indicator matched its null value. The list revisions were
+  consistent across all results:
+  - TDA PDF SHA-256: `e3bf2eb4b405ae9933db98eea005deb3096ffcd6e4eac11cdc0b61770854ff9e`
+  - TISI list SHA-256: `ceb7a7d7d435a1942f246a7f24830cf6189525184c4d9bfa4c1356408586a46b`
+- A separate fresh-cache service call made 26 outbound requests to the accepted
+  sources, including both current TDA page/PDF checks, and returned an exact
+  model-level match to the first captured API page. This confirms the displayed
+  result was reproducible independently of the running backend's local cache.
+- The live sample had no rejected taxa; exclusion and fail-closed behavior
+  remain covered by the deterministic plant tests. Absence from both lists
+  establishes the implemented screening outcome, within the limits of the source
+  scope and available scientific-name synonyms.
+
+#### D-009 attribute coverage and plausibility
+
+| Attribute | First page (10) | Second page (10) | Total available |
+| --- | ---: | ---: | ---: |
+| County native status | 10 | 10 | 20/20 (100%) |
+| Both invasive-list statuses | 10 | 10 | 20/20 (100%) |
+| Growth habit | 10 | 10 | 20/20 (100%) |
+| Mature height | 4 | 3 | 7/20 (35%) |
+| Shade tolerance | 4 | 3 | 7/20 (35%) |
+| Drought tolerance | 4 | 3 | 7/20 (35%) |
+| Growth form | 4 | 3 | 7/20 (35%) |
+| Mature width | 0 | 0 | 0/20 (0%) |
+| Pollinator value | 0 | 0 | 0/20 (0%) |
+
+The first two alphabetical pages reproduce the feasibility sample documented
+before Milestone 4. This convenience sample has limited trait coverage and is
+not a county-wide estimate. Shade tolerance is a descriptive field; the API
+provides no direct full-sun requirement. Six of the seven available mature
+heights exceed 1 m; thirteen heights are missing. No height threshold or
+ranking was applied, consistent with deferred P-004.
+
+The records are plausible as a county-native catalogue, based on the accepted
+county occurrence and nativity evidence. Illustrative manual cross-checks of
+the returned taxa against University of Texas at Austin's Lady Bird Johnson
+Wildflower Center provide regional and habitat context. These references were
+used for review only; no additional runtime source, fallback or attribute
+enrichment was introduced.
+
+- Prairie acacia (`ACAN11`) and meadow garlic (`ALCA3`) were locally native in
+  the API but lacked height, shade and drought values. The independent profiles
+  show Texas distributions and describe prairie or woodland-edge/open-woodland
+  settings; their stated stature and differing light/moisture needs illustrate
+  why actual planting conditions matter. [Prairie acacia profile](https://www.wildflower.org/plants/result.php?id_plant=ACAN11),
+  [meadow garlic profile](https://www.wildflower.org/plants/result.php?id_plant=ALCA3).
+- Boxelder (`ACNE2`, 18.288 m) and red maple (`ACRU`, 20.7264 m) are returned
+  as trees. Both independently have documented native ranges reaching East
+  Texas. Their size presents a fit question for a constrained planting area.
+  The red maple reference also describes low drought tolerance while Rootfast
+  reports medium in this sample, so attribute interpretation warrants care.
+  [Boxelder profile](https://www.wildflower.org/plants/result.php?id_plant=ACNE2),
+  [red maple profile](https://www.wildflower.org/plants/result.php?id_plant=ACRU).
+- False indigo bush (`AMFR`, 4.572 m, shrub) has a documented range including
+  Texas and occurs in habitats such as open woods and areas near water.
+  Its height and growth habit invite a separate assessment of available space.
+  [False indigo bush profile](https://www.wildflower.org/plants/result.php?id_plant=AMFR).
+- Bushy bluestem (`ANGL2`, 1.92024 m, low drought tolerance) has a documented
+  range extending into eastern Texas and is associated with moist, sunny
+  habitats, including ditches. Rootfast's high shade-tolerance value should not
+  be equated with a light requirement. The site's drainage and actual exposure
+  are unmeasured. [Bushy bluestem profile](https://www.wildflower.org/plants/result.php?id_plant=ANGL2).
+- Oppositeleaf spotflower variety `ACOPR` has reported height 0.21336 m and low
+  drought tolerance; winter and upland bentgrass (`AGHY`, `AGPE`) each report
+  1.0668 m and low drought tolerance. These illustrate the range of traits in
+  the live API sample. No particular plant's site-specific fit was validated.
+
+The browser displayed county and zone, available growth attributes, explicit
+missing values, the advisory about unassessed suitability, and expandable
+Census, Rootfast, TDA and TISI provenance. Loading more plants increased the
+visible total from ten to twenty, preserved earlier records and kept the next
+page available. Because the aerial candidate remains unconfirmed and the
+accepted source lacks complete size, light, moisture and wildlife information,
+individual planting suitability cannot be established from this pilot.
+
+No implementation defect was reproduced or code change needed. Raw live JSON
+was analyzed outside the repository; no raster, signed URL, provider cache or
+temporary script was added to the project. Live evidence is recorded here
+separately from automated fixtures.
+
 Use this format for future validation entries:
 
 ```text
@@ -621,9 +753,9 @@ The integrated demonstration is not available yet. When implemented, verify:
   `tx_m_3009553_ne_15_060_20241013`. The earlier yearless `no_coverage` result was
   not reproducible through the service, API, or current browser flow, so there is
   no evidence of a catalog-query or item-selection defect to repair. Monitor for a
-  recurrence before attributing it to provider behavior. Rootfast county lookup
-  and detail queries succeeded during the feasibility assessment below, but
-  plant-attribute coverage is limited and checkpoint 4c remains unstarted.
+  recurrence before attributing it to provider behavior. The live D-009 plant
+  lookup and browser smoke passed in checkpoint 4c; plant-attribute coverage
+  remains limited.
 - The Woodloch candidate may contain few sidewalk-to-curb strips.
   Live inspection in 3c found predominantly trees and shadows; none of the five
   detected candidates could be confirmed as sidewalk-to-curb strips from the
@@ -637,10 +769,10 @@ The integrated demonstration is not available yet. When implemented, verify:
   elongation 1.5. Confidence is 70% NDVI strength and 30% elongation, capped from
   0 to 1, and is not a calibrated probability.
 - The plant-recommendation endpoint supports Texas county-based eligibility
-  screening, with a fixture-verified frontend panel. Live end-to-end verification
-  remains pending checkpoint 4c. Rootfast provides no direct mature-width or
-  pollinator-value fields in the inspected data. The API and UI disclose missing
-  attributes and explain that site-specific planting suitability is unassessed.
+  screening, with a live-verified frontend panel for D-009. Rootfast provides
+  no direct mature-width or pollinator-value fields in the inspected data. The
+  API and UI disclose missing attributes and explain that site-specific planting
+  suitability is unassessed.
 - The TDA regulatory list is published as a PDF. Its reviewed transcription is
   verified against the PDF's SHA-256 digest. If the current PDF changes, plant
   screening returns `502 upstream_failure` at `tda_list` until the transcription
@@ -1207,3 +1339,26 @@ The integrated demonstration is not available yet. When implemented, verify:
   displayed attributes and provenance, and error handling.
 - The automated validation and browser fixture evidence above remain recorded.
   Checkpoint 4c awaits explicit authorization for formal live pilot verification.
+
+### 2026-12-26 — Checkpoint 4c live pilot ready for review
+
+- Human authorized checkpoint 4c on `milestone4c`. Used the accepted D-009 box,
+  2024 imagery year and selected strip-003 to verify live plant recommendations.
+- Two live API pages returned 20 eligible taxa, and a fresh-cache service call
+  confirmed the exact first-page response through all four accepted providers.
+  The live browser displayed the aerial preview, selected polygon, source
+  provenance, missing attributes and pagination.
+- Recorded eligibility checks, source revisions, attribute coverage, and
+  qualitative regional and site-fit observations in the validation entry above.
+  The sample reinforces the deferred ranking decision and the need to inspect
+  actual planting conditions. No additional provider or dependency was added.
+- All 77 backend and 30 frontend tests, lint, formatting, type checks and the
+  frontend build passed. No implementation changes were necessary. Stopped for
+  human review of checkpoint 4c; Milestone 5 has not started.
+
+### 2026-12-26 — Checkpoint 4c and Milestone 4 accepted
+
+- Human accepted checkpoint 4c after review of the live D-009 API and browser
+  smoke, eligibility and attribute audit, plausibility findings, and validation.
+- Marked checkpoint 4c and Milestone 4 complete. P-004 remains deferred.
+  Milestone 5 awaits explicit implementation authorization.
