@@ -7,12 +7,14 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 4 accepted and complete
+**Active milestone:** Milestone 5 accepted and complete
 
-**Overall state:** Milestones 0–4 are accepted and complete. Checkpoint 4c passed
-the live D-009 API and browser smoke checks and all required validation.
+**Overall state:** Milestones 0–5 are accepted and complete. Checkpoint 4c passed
+the live D-009 API and browser smoke checks. Milestone 5 has implemented the
+integrated frontend, passed the primary-flow browser fixture smoke test, and
+passed all required repository validation. The human tested and accepted Milestone 5.
 
-**Next action:** Explicitly authorize Milestone 5.
+**Next action:** Resolve the Milestone 6 human gates and explicitly authorize implementation.
 P-004 remains deferred. Any fallback plant-data source requires separate approval.
 
 ## Milestone status
@@ -30,7 +32,7 @@ P-004 remains deferred. Any fallback plant-data source requires separate approva
 | 4a — Plant backend | complete | Human-accepted location-based plant API; both invasive-list checks, attributes, pagination, provenance, caching, 30 plant tests and successful live API retest |  |
 | 4b — Recommendation UI | complete | Human-accepted plant panel, interior location, provenance, pagination, missing-data and error states; 30 frontend tests, browser fixture verification and human testing |  |
 | 4c — Plant live smoke | complete | Human-accepted live D-009 plant pages, fresh provider verification, eligibility and attribute audit of 20 taxa, browser smoke, and passing validation |  |
-| 5 — UX hardening | not started | No implementation evidence | Authorize 5 |
+| 5 — UX hardening | complete | Human-tested and accepted integrated map and plant layout, shared API errors, search recovery, keyboard access, responsive browser checks, 38 passing frontend tests and all repository validation |  |
 | 6 — Ground truth | not started | No implementation evidence | Approve pilot blocks and provenance |
 | 7 — Integrated review | not started | No implementation evidence | Complete preceding milestones |
 
@@ -676,6 +678,75 @@ was analyzed outside the repository; no raster, signed URL, provider cache or
 temporary script was added to the project. Live evidence is recorded here
 separately from automated fixtures.
 
+### 2026-12-26 — Milestone 5 integrated frontend and validation
+
+Implementation and validation ran on `milestone5` in the original local project,
+with the existing locked dependencies and `UV_CACHE_DIR=/tmp/hellstrip-uv-cache`.
+Frontend commands ran inside `frontend/`.
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked --offline` | passed | 70 packages resolved, 68 checked |
+| `uv run --no-sync ruff check .` | passed | All checks passed |
+| `uv run --no-sync ruff format --check .` | passed | 34 Python files formatted |
+| `uv run --no-sync mypy src tests` | passed | No issues in 22 source files |
+| `uv run --no-sync pytest` | passed with existing warning | All 77 backend tests passed; Planetary Computer Pydantic deprecation warning |
+| `uv run --no-sync npm run lint` | passed | ESLint reported no issues |
+| `uv run --no-sync npm run test` | passed | 38 frontend tests passed across 3 test files |
+| `uv run --no-sync npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run --no-sync npm run build` | passed with existing warning | Main JavaScript 1,319.61 kB (371.81 kB gzip); MapLibre chunk-size warning |
+| Browser primary-flow smoke | passed | Actual MapLibre, deterministic API responses, keyboard and pointer selection, detection and plant retries, pagination, provenance and responsive checks; no console warnings or errors |
+
+#### Milestone 5 acceptance evidence
+
+- Imagery metadata links to candidate detection using the submitted bounds and
+  year. The integrated result presents the aligned aerial preview, GeoJSON
+  polygons, candidate details, and selected-candidate plant recommendations.
+- Results identify their submitted bounds and year when draft inputs change.
+  Local input errors focus and identify invalid fields. Users can cancel a
+  pending search, retry the same request, reset to the pilot bounds, recover
+  from an unavailable map or preview, and clear the selected candidate. Loaded
+  plant pages remain visible when requesting or retrying a subsequent page.
+- All three API endpoints share one request/error parser and contextual error
+  presentation, including unreadable and network-failure responses. Provider
+  details remain limited to known actionable labels.
+- Eight additional frontend tests cover map initialization recovery, malformed
+  imagery metadata, invalid-field focus and resetting, retry of submitted
+  requests, imagery-to-candidate navigation, cancellation and stale results,
+  clearing selection with focus restoration, and pagination in progress.
+  Earlier tests continue covering the footprint, layer visibility, plant
+  eligibility display, empty results, and source errors.
+
+#### Primary-flow browser smoke
+
+- Used the existing Vite server and a temporary fixture-only page with the
+  accepted D-009 coordinate values, two synthetic candidate polygons, a
+  georeferenced 96 × 96 synthetic RGB image, and the existing plant fixtures.
+  All API requests on the fixture page were intercepted locally. No live
+  provider request or raster download was made for Milestone 5.
+- At 1366 × 900, verified the imagery metadata and its transition to detection,
+  recovery from an intentional detection failure, keyboard selection of
+  strip-001, a simulated TDA failure followed by a successful plant retry,
+  and pointer selection of strip-002. The preview, orange search boundary,
+  green polygons, and purple selection rendered in the real map. The map zoom,
+  fit-area and independent layer visibility controls responded as expected.
+  The map and native plant panel appeared side by side.
+- Verified source expansion and plant pagination through an empty intermediate
+  page to three eligible plants from 22 examined fixture taxa. At desktop and
+  phone sizes, the plant panel retained candidate-specific context.
+- At 390 × 844 and 768 × 900, the map and plant panel stacked with no horizontal
+  overflow. At 320 × 640, removed a minimum body width that initially caused
+  15 pixels of overflow, then verified the 305-pixel available content width
+  equaled the document width. Keyboard activation of the native-plants link
+  focused its heading; clearing selection focused the candidate heading.
+- The browser console contained no warnings or errors. Removed the temporary
+  fixture files and restored the original browser viewport after checking.
+
+Result: Milestone 5 is ready for human review. The prior live provider evidence
+remains recorded in checkpoints 2c, 3c and 4c. All changes are limited to the
+frontend and project documentation. P-004 remains deferred. Milestone 6 awaits
+human acceptance of Milestone 5 and its own implementation authorization.
+
 Use this format for future validation entries:
 
 ```text
@@ -725,7 +796,8 @@ have been verified.
 
 ## Demonstration checklist
 
-The integrated demonstration is not available yet. When implemented, verify:
+The integrated frontend is available. Use this checklist for the integrated
+demonstration. The Milestone 5 primary-flow fixture smoke is recorded above.
 
 - local services start using documented commands;
 - health check succeeds;
@@ -1362,3 +1434,23 @@ The integrated demonstration is not available yet. When implemented, verify:
   smoke, eligibility and attribute audit, plausibility findings, and validation.
 - Marked checkpoint 4c and Milestone 4 complete. P-004 remains deferred.
   Milestone 5 awaits explicit implementation authorization.
+
+### 2026-12-26 — Milestone 5 ready for review
+
+- Human authorized the integrated UI and UX scope on `milestone5` using existing
+  dependencies. Reorganized the search form and integrated map and plant
+  workspace. Added search recovery, shared errors, accessible map controls,
+  keyboard focus and responsive layout.
+- Completed the primary-flow browser smoke using deterministic fixture
+  responses and actual MapLibre rendering. All 77 backend and 38 frontend tests,
+  lint, formatting, type checks and the production frontend build passed.
+- Updated the user-facing README, marked Plan status as awaiting review, and
+  recorded acceptance evidence and existing warnings above. Stopped for human
+  review of Milestone 5. Milestone 6 has not started.
+
+### 2026-12-26 — Milestone 5 accepted
+
+- Human tested and accepted the integrated frontend and UX improvements.
+- Marked Milestone 5 complete in the plan and status table. Validation and
+  browser evidence remain recorded above. Milestone 6 awaits its human gates
+  and explicit implementation authorization.

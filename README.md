@@ -44,14 +44,21 @@ acquisition year. The local development server forwards API requests to port 800
 
 - Choose **Find candidate strips** to view the clipped NAIP aerial image with
   candidate polygons overlaid. Use the map layer controls to show or hide imagery
-  and polygons independently. Select a polygon on the map or choose its ID from
-  the list to inspect its area, estimated width, and heuristic confidence on a
-  0–1 scale. The selected candidate also displays eligible native plants for its
-  location, with available characteristics and missing-data indicators. Open
-  **Plant sources** to see provenance, or choose **Load more plants** for further
-  results.
+  and polygons independently. Use **Zoom in**, **Zoom out**, and **Fit area** to
+  navigate the map. Select a polygon on the map or choose its ID from the
+  keyboard-accessible list to inspect its area, estimated width, and heuristic
+  confidence on a 0–1 scale. The native plants for the selected candidate appear
+  beside the map on larger screens and below it on smaller screens. Use
+  **View native plants** to jump to the recommendations, **Plant sources** to see
+  provenance, **Load more plants** for further results, and **Clear selection**
+  to return to the list.
 - Choose **Search NAIP imagery** to inspect the footprint and clipped-raster
-  metadata on a plain map background.
+  metadata on a plain map background. Then choose **Find strips in this area**
+  to search the same submitted bounds and year.
+
+Results show the submitted bounds and year so you can identify which request
+they belong to when editing the search inputs. You can cancel a pending search,
+retry a failed request, or reset the form to the saved pilot bounds.
 
 The detector estimates candidates from vegetation and shape in the raster.
 Verify sidewalks, curbs, and planting suitability on site. Plant recommendations

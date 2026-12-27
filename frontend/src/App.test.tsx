@@ -111,6 +111,24 @@ describe("imagery search", () => {
     submit();
 
     expect(await screen.findByText("Check the search area")).toBeInTheDocument();
+    expect(screen.getByLabelText("west")).toHaveFocus();
+    expect(screen.getByLabelText("west")).toHaveAttribute("aria-invalid", "true");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("lets users reset and correct invalid bounds without sending a request", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    const year = screen.getByLabelText(/acquisition year/i);
+    fireEvent.change(year, { target: { value: "2024.5" } });
+    submit();
+    expect(year).toHaveFocus();
+    expect(year).toHaveAttribute("aria-describedby", "search-field-error");
+    fireEvent.click(screen.getByRole("button", { name: "Reset to pilot bounds" }));
+    expect(year).toHaveValue("");
+    expect(year).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -227,6 +245,46 @@ describe("imagery search", () => {
     await waitFor(() =>
       expect(screen.getByText("Imagery service unavailable")).toBeInTheDocument(),
     );
+  });
+
+  it("gives an actionable error when successful HTTP status carries invalid imagery metadata", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(200, { ...SUCCESS_RESPONSE, acquired_at: "invalid date" })));
+    render(<App />);
+    submit();
+    expect(await screen.findByText("Imagery service unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry last search" })).toBeEnabled();
+  });
+
+  it("retries a non-JSON failure using the original area and year after the form changes", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => { throw new SyntaxError("html"); } })
+      .mockResolvedValueOnce(response(200, SUCCESS_RESPONSE));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/acquisition year/i), { target: { value: "2024" } });
+    submit();
+    expect(await screen.findByText("Imagery service unavailable")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/acquisition year/i), { target: { value: "2023" } });
+    expect(screen.getByText(/Search inputs changed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry last search" }));
+    await screen.findByText("naip-2024-test");
+    expect(fetchMock.mock.calls[1][1].body).toEqual(fetchMock.mock.calls[0][1].body);
+    expect(screen.getByText(/Imagery search · 2024/)).toBeInTheDocument();
+  });
+
+  it("continues from imagery metadata to the candidate search using the submitted area", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(200, SUCCESS_RESPONSE))
+      .mockResolvedValueOnce(response(200, { ...candidateFixture, preview: previewFixture }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    submit();
+    await screen.findByText("naip-2024-test");
+    fireEvent.change(screen.getByLabelText("west"), { target: { value: "-95.4116" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find strips in this area" }));
+    await screen.findByText("2 candidate strips");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/areas/search?include_preview=true");
+    expect(fetchMock.mock.calls[1][1].body).toEqual(fetchMock.mock.calls[0][1].body);
+    expect(screen.getByText(/Search inputs changed/)).toBeInTheDocument();
   });
 });
 
@@ -367,6 +425,26 @@ describe("candidate search", () => {
         body: JSON.stringify({ bbox: [-95.4115, 30.2165, -95.4105, 30.2175] }),
       }),
     );
+  });
+
+  it("cancels the pending search and ignores a late response after a new search", async () => {
+    let finish!: (result: Response) => void;
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(response(200, SUCCESS_RESPONSE));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    detect();
+    expect(screen.getByRole("heading", { name: "Search results" })).toHaveFocus();
+    const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
+    fireEvent.click(screen.getByRole("button", { name: "Cancel search" }));
+    expect(signal.aborted).toBe(true);
+    expect(screen.getByText("Search cancelled")).toBeInTheDocument();
+    submit();
+    await screen.findByText("naip-2024-test");
+    await act(async () => { finish(response(200, candidateFixture)); });
+    expect(screen.queryByText("2 candidate strips")).not.toBeInTheDocument();
+    expect(screen.getByText("naip-2024-test")).toBeInTheDocument();
   });
 
   it("shows the preview provenance and toggles both layers independently", async () => {
@@ -580,6 +658,35 @@ describe("plant recommendations", () => {
     expect(screen.queryByText("prairie acacia")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Click map background" }));
     expect(screen.queryByText("meadow garlic")).not.toBeInTheDocument();
+  });
+
+  it("clears selection and returns keyboard focus to candidate navigation", async () => {
+    mockPlantRequests(async () => response(200, plantFirstPage));
+    await searchAndSelect();
+    await screen.findByText("prairie acacia");
+    expect(screen.getByRole("link", { name: /View native plants/ })).toHaveAttribute("href", "#plants-heading");
+    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(screen.getByRole("heading", { name: "2 candidate strips" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "strip-001" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("prairie acacia")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Native plants" })).toBeInTheDocument();
+  });
+
+  it("keeps loaded plants and the continuation control visible during pagination", async () => {
+    let finish!: (value: Response) => void;
+    mockPlantRequests((url) => Number(url.searchParams.get("offset")) === 0
+      ? Promise.resolve(response(200, plantFirstPage))
+      : new Promise((resolve) => { finish = resolve; }));
+    await searchAndSelect();
+    await screen.findByText("prairie acacia");
+    const next = screen.getByRole("button", { name: "Load more plants" });
+    fireEvent.click(next);
+    expect(next).toBeDisabled();
+    expect(screen.getByText("prairie acacia")).toBeInTheDocument();
+    expect(screen.getByText("Checking more native plants…")).toBeInTheDocument();
+    await act(async () => { finish(response(200, plantEmptyPage)); });
+    expect(next).toBeEnabled();
+    expect(screen.getByText("No eligible plants on this page. More native taxa remain to check.")).toBeInTheDocument();
   });
 
   it("cancels a pending request when a new search can reuse the same strip ID", async () => {

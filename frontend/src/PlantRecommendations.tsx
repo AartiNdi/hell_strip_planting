@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  ApiError,
   getPlantRecommendations,
   type PlantAttributes,
   type PlantProvenance,
@@ -10,6 +9,7 @@ import {
   type StripCandidate,
 } from "./api";
 import { candidateLocation } from "./candidateLocation";
+import { describeApiError, type UiError } from "./errors";
 
 const ATTRIBUTE_LABELS: Record<keyof PlantAttributes, string> = {
   mature_height_m: "Mature height",
@@ -30,15 +30,6 @@ const OUTCOME_LABELS: Record<PlantProvenance["outcome"], string> = {
   unavailable: "Information unavailable",
 };
 
-const PROVIDER_LABELS: Record<string, string> = {
-  county_lookup: "The US Census county lookup",
-  rootfast_county: "The Rootfast county catalogue",
-  rootfast_detail: "The Rootfast plant detail service",
-  rootfast_synonyms: "The Rootfast scientific-name check",
-  tda_list: "The Texas Department of Agriculture list check",
-  tisi_list: "The Texas Invasive Species Institute list check",
-};
-
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 
 interface RequestState {
@@ -46,26 +37,13 @@ interface RequestState {
   offset: number;
   attempt: number;
   status: "loading" | "ready" | "error";
-  error?: string;
+  error?: UiError;
 }
 
 function attributeValue(value: PlantAttributes[keyof PlantAttributes]) {
   if (value === null) return "Not available";
   if (typeof value === "number") return `${numberFormat.format(value)} m`;
   return Array.isArray(value) ? value.join(", ") : value;
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.code === "no_coverage" || error.code === "invalid_request") return error.message;
-    const stage = error.details.stage;
-    const provider = typeof stage === "string" ? PROVIDER_LABELS[stage] : undefined;
-    if (error.details.reason === "pdf_changed_or_invalid" && stage === "tda_list") {
-      return "The Texas regulatory list could not be verified. The source needs review before plants can be recommended.";
-    }
-    if (provider) return `${provider} could not be completed. Try again.`;
-  }
-  return "Plant recommendations could not be loaded. Check the API and try again.";
 }
 
 function Sources({ entries, label }: { entries: PlantProvenance[]; label: string }) {
@@ -135,7 +113,7 @@ export function PlantRecommendations({ candidate }: { candidate: StripCandidate 
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        setState((current) => ({ ...current, status: "error", error: errorMessage(error) }));
+        setState((current) => ({ ...current, status: "error", error: describeApiError(error, "plants") }));
       });
     return () => controller.abort();
   }, [candidate.id, longitude, latitude, offset, attempt]);
@@ -164,9 +142,9 @@ export function PlantRecommendations({ candidate }: { candidate: StripCandidate 
   }
 
   return (
-    <section className="metadata plant-panel" aria-labelledby="plants-heading">
+    <section className="metadata plant-panel" id="plants-panel" aria-labelledby="plants-heading">
       <div className="plant-panel__header">
-        <h3 id="plants-heading">Native plant recommendations</h3>
+        <h3 id="plants-heading" tabIndex={-1}>Native plant recommendations</h3>
         <p className="candidate-note">Suitability for this particular planting strip has not been assessed.</p>
       </div>
       {!position ? (
@@ -218,15 +196,17 @@ export function PlantRecommendations({ candidate }: { candidate: StripCandidate 
               {page ? "Checking more native plants…" : "Loading native plants…"}
             </p>
           )}
-          {state.status === "error" && (
+          {state.status === "error" && state.error && (
             <div className="plant-error" role="alert">
-              <strong>Plant recommendations unavailable</strong>
-              <p>{state.error}</p>
-              <button className="secondary-button" onClick={retry} type="button">Retry plant recommendations</button>
+              <strong>{state.error.title}</strong>
+              <p>{state.error.message}</p>
+              {state.error.retryable ? (
+                <button className="secondary-button" onClick={retry} type="button">Retry plant recommendations</button>
+              ) : <a className="view-plants" href="#candidate-heading">Choose another candidate</a>}
             </div>
           )}
-          {state.status === "ready" && hasMore && (
-            <button className="secondary-button plant-next" onClick={loadNextPage} type="button">Load more plants</button>
+          {state.status !== "error" && hasMore && (
+            <button className="secondary-button plant-next" onClick={loadNextPage} type="button" aria-disabled={state.status === "loading"} disabled={state.status === "loading"}>Load more plants</button>
           )}
         </>
       )}

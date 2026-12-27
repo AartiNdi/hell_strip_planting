@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FootprintMap } from "./FootprintMap";
@@ -31,6 +31,9 @@ const mocks = vi.hoisted(() => {
       if (!layerIds.has(id)) throw new Error(`Layer ${id} does not exist`);
     }),
     fitBounds: vi.fn(),
+    getCanvas: vi.fn(() => document.createElement("canvas")),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
     remove: vi.fn(),
   };
   const MapConstructor = vi.fn(function (options: unknown) {
@@ -102,9 +105,26 @@ describe("FootprintMap", () => {
       ],
       expect.objectContaining({ duration: 0 }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fit area" }));
+    expect(mocks.map.zoomIn).toHaveBeenCalledWith({ duration: 0 });
+    expect(mocks.map.zoomOut).toHaveBeenCalledWith({ duration: 0 });
+    expect(mocks.map.fitBounds).toHaveBeenCalledTimes(2);
 
     view.unmount();
     expect(mocks.map.remove).toHaveBeenCalled();
+  });
+
+  it("allows retry after the WebGL map fails to initialize", async () => {
+    mocks.MapConstructor.mockImplementationOnce(function () { throw new Error("No WebGL"); });
+    render(<FootprintMap footprint={footprint} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Map unavailable");
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry map" }));
+    act(() => mocks.styleLoadHandlers.forEach((handler) => handler()));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   });
 
   it("draws the GeoJSON, selects clicked candidates, and updates highlighting without refitting", () => {
