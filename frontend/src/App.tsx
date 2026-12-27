@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import {
-  ImageryApiError,
+  ApiError,
   searchCandidates,
   searchImagery,
   type BoundingBox,
@@ -81,7 +81,7 @@ function parseRequest(values: FormValues): ImagerySearchRequest | string {
 }
 
 function errorState(error: unknown, mode: SearchMode): SearchState {
-  if (error instanceof ImageryApiError) {
+  if (error instanceof ApiError) {
     if (error.code === "no_coverage") {
       return { status: "no-coverage", message: error.message };
     }

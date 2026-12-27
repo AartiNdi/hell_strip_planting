@@ -97,8 +97,9 @@ already accepted.
   accepted decision.
 - Do not create `frontend/` before the toolchain decision is accepted.
 - Do not edit `.env*`, credentials, or secrets.
-- Do not push, merge, deploy, create releases, or open pull requests unless the
-  human explicitly authorizes that action.
+- Git and GitHub writes require explicit human authorization or the standing
+  authorization in the accepted checkpoint handoff below. Deployments, releases,
+  and other external writes require separate authorization.
 - Do not enable, dispatch, or otherwise run the agentic workflows in
   `.github/workflows/`. They stay paused. An `agent-ready` label is not permission.
 - Do not download imagery unless the active checkpoint is a live smoke checkpoint
@@ -161,3 +162,34 @@ When a checkpoint is ready, stop for human review and report:
 
 Do not begin a later checkpoint until the current one is accepted or the human
 explicitly authorizes overlap.
+
+## Accepted checkpoint handoff
+
+Human acceptance of the reviewed checkpoint is the approval gate for its
+repository handoff. The following actions are covered by that standing authorization,
+without a separate prompt for each Git command:
+
+1. Verify the current checkpoint branch and working tree. Record the acceptance
+   in `Documentation.md` and update `Plan.md` status as appropriate. Include only
+   the reviewed checkpoint changes and its acceptance documentation.
+2. Run the required backend and frontend validation as applicable and inspect the
+   staged diff. Commit the accepted changes with a descriptive message. Reuse an
+   existing checkpoint commit when the reviewed changes have already been committed.
+3. Push the checkpoint branch to the project's `origin` and open or update its
+   pull request targeting `main` in `AartiNdi/hell_strip_planting`.
+4. Check the pull request's head, target, mergeability, required checks and
+   review requirements. Merge using an ordinary permitted GitHub merge method
+   after the required checks pass. Do not bypass branch protection, force-push,
+   or merge unrelated or unreviewed changes. If a conflict, failed required check,
+   or new change outside the accepted scope prevents merging, report it and stop
+   for review of that change.
+5. Verify the merged PR and update the local `main` to the merged remote commit.
+   Create and check out the next planned checkpoint branch from that commit
+   using its milestone name. Preserve existing branches and commits.
+6. Report the commit, pull request, merge result and checked-out branch. Stop
+   before implementing the next checkpoint, which requires explicit authorization.
+
+If the human requests a narrower handoff, follow that request. Use the local
+Codex session and the existing Git/GitHub credentials; GitHub agentic workflows
+remain paused. Do not enable workflows or change repository protections to
+complete a handoff.

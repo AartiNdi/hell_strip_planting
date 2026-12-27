@@ -7,15 +7,14 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 4; checkpoint 4a accepted and complete
+**Active milestone:** Milestone 4; checkpoint 4b accepted and complete
 
-**Overall state:** Milestone 3 and checkpoint 4a are accepted and complete.
-Checkpoint 4a passed fixture-based validation and the human-run API retest.
+**Overall state:** Milestone 3 and checkpoints 4a and 4b are accepted and complete.
+Checkpoint 4b passed automated validation, browser fixture verification, and human testing.
 
-**Next action:** Explicitly authorize checkpoint 4b. P-003 and P-005 are accepted,
-P-004 is deferred, and D-014
-approves the US Census Geocoder. Any fallback plant-data source requires separate
-approval.
+**Next action:** Explicitly authorize checkpoint 4c. P-004 remains deferred.
+Any fallback plant-data source requires
+separate approval.
 
 ## Milestone status
 
@@ -30,8 +29,8 @@ approval.
 | 3b — Detection UI | complete | Human-accepted candidate search, selectable MapLibre polygons, fixture-based UI tests, and browser-verified rendering |  |
 | 3c — Pilot inspection | complete | Human-accepted D-009 live 2024 NAIP preview and five candidate polygons; browser-verified selection and toggles, saved GeoJSON, and passing validation |  |
 | 4a — Plant backend | complete | Human-accepted location-based plant API; both invasive-list checks, attributes, pagination, provenance, caching, 30 plant tests and successful live API retest |  |
-| 4b — Recommendation UI | not started | No implementation evidence | Authorize 4b |
-| 4c — Plant live smoke | not started | No implementation evidence | Accept 4b |
+| 4b — Recommendation UI | complete | Human-accepted plant panel, interior location, provenance, pagination, missing-data and error states; 30 frontend tests, browser fixture verification and human testing |  |
+| 4c — Plant live smoke | not started | No implementation evidence | Authorize 4c |
 | 5 — UX hardening | not started | No implementation evidence | Complete 2b, 3b, and 4b |
 | 6 — Ground truth | not started | No implementation evidence | Approve pilot blocks and provenance |
 | 7 — Integrated review | not started | No implementation evidence | Complete preceding milestones |
@@ -524,6 +523,27 @@ external HTTP calls. The official TDA PDF was separately inspected to prepare th
 source transcription. A live end-to-end plant search and browser integration
 remain scoped to checkpoints 4b and 4c.
 
+### 2026-12-26 — Checkpoint 4b validation
+
+Commands used `UV_CACHE_DIR=/tmp/hellstrip-uv-cache` and the existing locked
+environments. Frontend commands were run inside `frontend/`.
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked --offline` | passed | 70 packages resolved, 68 checked |
+| `uv run --no-sync ruff check .` | passed | All checks passed |
+| `uv run --no-sync ruff format --check .` | passed | 34 Python files formatted |
+| `uv run --no-sync mypy src tests` | passed | No issues in 22 source files |
+| `uv run --no-sync pytest` | passed with existing warning | 77 backend tests; existing Planetary Computer Pydantic deprecation warning |
+| `uv run --no-sync npm run lint` | passed | ESLint reported no issues |
+| `uv run --no-sync npm run test` | passed | 30 frontend tests, including 13 new tests for candidate location and plant recommendation behavior |
+| `uv run --no-sync npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run --no-sync npm run build` | passed with existing warning | Main JavaScript 1,311.96 kB (369.96 kB gzip); existing MapLibre chunk-size warning |
+| Browser fixture verification | passed | Actual MapLibre map and synthetic RGB preview rendered. Map and list selection loaded recommendations; county, attributes, missing information and source links were visible. An empty intermediate page retained loaded plants, the final page appended the last plant, and a simulated TDA failure recovered on retry. Browser console had no errors or warnings. |
+
+The fixture browser page and its temporary entry script were removed. No live
+imagery or plant-provider requests were made. Checkpoint 4c remains unstarted.
+
 Use this format for future validation entries:
 
 ```text
@@ -617,10 +637,10 @@ The integrated demonstration is not available yet. When implemented, verify:
   elongation 1.5. Confidence is 70% NDVI strength and 30% elongation, capped from
   0 to 1, and is not a calibrated probability.
 - The plant-recommendation endpoint supports Texas county-based eligibility
-  screening. The frontend integration and live end-to-end verification remain
-  pending checkpoints 4b and 4c. Rootfast provides no direct mature-width or
-  pollinator-value fields in the inspected data. The API discloses missing
-  attributes and makes no claim of site-specific planting suitability.
+  screening, with a fixture-verified frontend panel. Live end-to-end verification
+  remains pending checkpoint 4c. Rootfast provides no direct mature-width or
+  pollinator-value fields in the inspected data. The API and UI disclose missing
+  attributes and explain that site-specific planting suitability is unassessed.
 - The TDA regulatory list is published as a PDF. Its reviewed transcription is
   verified against the PDF's SHA-256 digest. If the current PDF changes, plant
   screening returns `502 upstream_failure` at `tda_list` until the transcription
@@ -1136,3 +1156,54 @@ The integrated demonstration is not available yet. When implemented, verify:
 - Marked checkpoint 4a complete. Milestone 4 continues with checkpoint 4b,
   awaiting explicit authorization. Weighted ranking remains deferred and the
   formal live browser smoke remains scoped to checkpoint 4c.
+
+### 2026-12-26 — Checkpoint 4b recommendation UI ready for review
+
+- Human authorized checkpoint 4b on `milestone4b` with the existing frontend
+  stack and accepted backend API. No dependencies or ranking logic were added.
+- Added `frontend/src/PlantRecommendations.tsx` and integrated it into
+  `DetectionResult.tsx`. Selecting a candidate by map or list loads eligible
+  plants from `GET /api/strips/{strip_id}/plants`. `candidateLocation.ts` computes
+  an interior longitude/latitude from a horizontal scanline, including for
+  concave polygons and polygons with holes, so each lookup uses the selected
+  candidate's location. A degenerate polygon without an interior point produces
+  a visible location error.
+- Added typed response fields and a GET client in `api.ts`, sharing structured
+  API error decoding with the existing imagery and detection clients. The panel
+  cancels outstanding requests and ignores stale completions when a candidate is
+  changed, cleared or a new area search is submitted. Existing map controls,
+  imagery preview and selection metrics are preserved.
+- The panel displays county and approximate hardiness zone, scientific and common
+  names, available plant attributes, explicit missing values, and expandable
+  source provenance. It explains the limits of location-based eligibility.
+  Results follow the backend's alphabetical order with no suitability scores.
+- Added `Load more plants` using the returned `next_offset`. Screened-out pages
+  retain prior results and still permit further requests; the final page removes
+  the pagination control. The panel distinguishes an empty completed catalogue,
+  partial source data, absent location coverage and upstream errors. A failed
+  subsequent page preserves earlier plants and allows retry at the same offset.
+- Added frontend fixtures and 13 new tests in the existing App test suite and
+  `candidateLocation.test.ts`. They cover candidate-specific coordinates, loading,
+  attributes, provenance, missing data, empty and partial pages, pagination,
+  upstream failures, retry, stale results and selection reset. Tests use mocked
+  responses with no network dependency.
+- Browser verification used a temporary fixture-only page served by the existing
+  Vite server. It rendered the actual map and a synthetic 96 × 96 RGB preview,
+  two candidates and the plant panel. Verified polygon selection, two initial
+  plants, source expansion, continuation through an empty intermediate page and
+  the final three-plant list, a simulated TDA failure and successful retry, and
+  clearing selection. The browser console was clear. Removed the temporary
+  fixture page and script after verification.
+- Updated `README.md` with the product usage for selecting candidates and
+  exploring plants. All required backend and frontend validation passed,
+  including 77 backend and 30 frontend tests. Recorded validation above and
+  stopped for human review. Live provider and end-to-end smoke verification are
+  reserved for checkpoint 4c.
+
+### 2026-12-26 — Checkpoint 4b accepted
+
+- Human tested and accepted the recommendation UI. Recorded completion of
+  checkpoint 4b, including the selected-candidate plant panel, pagination,
+  displayed attributes and provenance, and error handling.
+- The automated validation and browser fixture evidence above remain recorded.
+  Checkpoint 4c awaits explicit authorization for formal live pilot verification.

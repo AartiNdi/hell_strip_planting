@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import type { BoundingBox, CandidateCollection, PolygonGeometry } from "./api";
 import { FootprintMap, type PreviewStatus } from "./FootprintMap";
+import { PlantRecommendations } from "./PlantRecommendations";
 
 const formatNumber = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 6,
@@ -95,7 +96,7 @@ export function DetectionResult({ bbox, candidates }: DetectionResultProps) {
           </p>
         ) : (
           <>
-            <p className="candidate-note">Select a polygon on the map or choose a strip below.</p>
+            <p className="candidate-note">Select a polygon on the map or choose a strip below to view its details and native plants.</p>
             <ul className="candidate-list" aria-label="Candidate strips">
               {candidates.features.map((candidate) => (
                 <li key={candidate.id}>
@@ -139,6 +140,7 @@ export function DetectionResult({ bbox, candidates }: DetectionResultProps) {
           </>
         )}
       </section>
+      {selected && <PlantRecommendations key={selected.id} candidate={selected} />}
     </div>
   );
 }
