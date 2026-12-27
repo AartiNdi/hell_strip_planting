@@ -119,42 +119,82 @@ export class ApiError extends Error {
   }
 }
 
-async function readResponse<Result>(response: Response): Promise<Result> {
-  const body = (await response.json()) as Result | ErrorResponse;
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function requestJson<Result>(path: string, init: RequestInit): Promise<Result> {
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw new ApiError("upstream_failure", "The API could not be reached.", 0);
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw new ApiError("upstream_failure", "The API returned an unreadable response.", response.status);
+  }
   if (!response.ok) {
-    const error = (body as Partial<ErrorResponse> | null)?.error;
+    const error = isObject(body) && isObject(body.error) ? body.error : {};
+    const details: ErrorResponse["error"]["details"] = {};
+    if (isObject(error.details)) {
+      for (const [key, value] of Object.entries(error.details)) {
+        if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+          details[key] = value;
+        }
+      }
+    }
     throw new ApiError(
-      error?.code ?? "upstream_failure",
-      error?.message ?? "The API could not complete the request.",
+      typeof error.code === "string" ? error.code : "upstream_failure",
+      typeof error.message === "string" ? error.message : "The API could not complete the request.",
       response.status,
-      error?.details,
+      details,
     );
   }
+  if (!isObject(body)) throw new ApiError("upstream_failure", "The API returned an invalid response.", response.status);
   return body as Result;
 }
 
-async function postSearch<Result>(
+function postSearch<Result>(
   path: string,
   request: ImagerySearchRequest,
+  signal?: AbortSignal,
 ): Promise<Result> {
-  const response = await fetch(path, {
+  return requestJson<Result>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
+    signal,
   });
-  return readResponse<Result>(response);
 }
 
-export function searchImagery(
+export async function searchImagery(
   request: ImagerySearchRequest,
+  signal?: AbortSignal,
 ): Promise<ImagerySearchResponse> {
-  return postSearch("/api/imagery/search", request);
+  const result = await postSearch<ImagerySearchResponse>("/api/imagery/search", request, signal);
+  if (typeof result.item_id !== "string" || typeof result.acquired_at !== "string" ||
+      !Number.isFinite(Date.parse(result.acquired_at)) || result.footprint?.type !== "Polygon" ||
+      !Array.isArray(result.footprint.coordinates) || !Array.isArray(result.band_order)) {
+    throw new ApiError("upstream_failure", "The API returned invalid imagery metadata.", 200);
+  }
+  return result;
 }
 
-export function searchCandidates(
+export async function searchCandidates(
   request: ImagerySearchRequest,
+  signal?: AbortSignal,
 ): Promise<CandidateCollection> {
-  return postSearch("/api/areas/search?include_preview=true", request);
+  const result = await postSearch<CandidateCollection>("/api/areas/search?include_preview=true", request, signal);
+  if (result.type !== "FeatureCollection" || !Array.isArray(result.features)) {
+    throw new ApiError("upstream_failure", "The API returned invalid candidate data.", 200);
+  }
+  return result;
 }
 
 export async function getPlantRecommendations(
@@ -169,20 +209,21 @@ export async function getPlantRecommendations(
     latitude: String(latitude),
     offset: String(offset),
   });
-  const page = await readResponse<PlantRecommendationsResponse>(
-    await fetch(`/api/strips/${encodeURIComponent(stripId)}/plants?${params}`, {
+  const page = await requestJson<PlantRecommendationsResponse>(
+    `/api/strips/${encodeURIComponent(stripId)}/plants?${params}`, {
       method: "GET",
       signal,
-    }),
+    },
   );
   if (
     page.strip_id !== stripId ||
     page.offset !== offset ||
+    !page.location || !page.omissions || !Number.isInteger(page.source_total) ||
     !Array.isArray(page.recommendations) ||
     (page.next_offset !== null &&
       (!Number.isInteger(page.next_offset) || page.next_offset <= offset))
   ) {
-    throw new Error("Unexpected plant catalogue page.");
+    throw new ApiError("upstream_failure", "Unexpected plant catalogue page.", 200);
   }
   return page;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Map as MapLibreMap,
   setWorkerUrl,
@@ -76,6 +76,10 @@ function showFootprint(map: MapLibreMapType, footprint: PolygonGeometry, hasPrev
     },
   });
 
+  fitArea(map, footprint);
+}
+
+function fitArea(map: MapLibreMapType, footprint: PolygonGeometry) {
   map.fitBounds(footprintBounds(footprint), {
     padding: 48,
     duration: 0,
@@ -173,6 +177,9 @@ export function FootprintMap({
 }: FootprintMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
+  const [status, setStatus] = useState<PreviewStatus>("loading");
+  const [attempt, setAttempt] = useState(0);
+  const helpId = useId();
   const selectedIdRef = useRef(selectedId);
   const visibilityRef = useRef({ imagery: showImagery, candidates: showCandidatePolygons });
 
@@ -192,52 +199,92 @@ export function FootprintMap({
     if (!containerRef.current) return;
 
     // Vite relocates the main MapLibre module; give it the bundled worker URL.
-    setWorkerUrl(workerUrl);
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      center: [0, 0],
-      zoom: 1,
-      attributionControl: false,
-      style: {
-        version: 8,
-        sources: {},
-        layers: [
-          {
-            id: "background",
-            type: "background",
-            paint: { "background-color": "#e9eee8" },
-          },
-        ],
-      },
-    });
-    mapRef.current = map;
-    map.once("style.load", () => {
-      if (preview) addImageryPreview(map, preview, onPreviewStatus);
-      showFootprint(map, footprint, Boolean(preview));
-      if (candidates) {
-        showCandidates(map, candidates, onCandidateSelect);
-        highlightSelection(map, selectedIdRef.current);
-      }
-      applyVisibility(map, visibilityRef.current.imagery, visibilityRef.current.candidates);
-    });
+    let disposed = false;
+    let map: MapLibreMapType | undefined;
+    let loaded = false;
+    function failMap() {
+      queueMicrotask(() => {
+        if (!disposed) {
+          setStatus("error");
+          if (preview) onPreviewStatus?.("error");
+        }
+      });
+    }
+    try {
+      setWorkerUrl(workerUrl);
+      map = new MapLibreMap({
+        container: containerRef.current,
+        center: [0, 0],
+        zoom: 1,
+        attributionControl: false,
+        style: {
+          version: 8,
+          sources: {},
+          layers: [
+            {
+              id: "background",
+              type: "background",
+              paint: { "background-color": "#e9eee8" },
+            },
+          ],
+        },
+      });
+      const activeMap = map;
+      mapRef.current = activeMap;
+      activeMap.getCanvas().setAttribute("aria-label", candidates ? "Candidate strips map" : "Returned imagery footprint");
+      activeMap.getCanvas().setAttribute("aria-describedby", helpId);
+      activeMap.on("error", (event) => {
+        if (!loaded && !("sourceId" in event && event.sourceId === PREVIEW_LAYER)) failMap();
+      });
+      activeMap.once("style.load", () => {
+        if (disposed) return;
+        try {
+          if (preview) addImageryPreview(activeMap, preview, onPreviewStatus);
+          showFootprint(activeMap, footprint, Boolean(preview));
+          if (candidates) {
+            showCandidates(activeMap, candidates, onCandidateSelect);
+            highlightSelection(activeMap, selectedIdRef.current);
+          }
+          applyVisibility(activeMap, visibilityRef.current.imagery, visibilityRef.current.candidates);
+          loaded = true;
+          setStatus("ready");
+        } catch {
+          failMap();
+        }
+      });
+    } catch {
+      failMap();
+    }
 
     return () => {
-      map.remove();
+      disposed = true;
+      map?.remove();
       mapRef.current = null;
     };
-  }, [footprint, candidates, preview, onCandidateSelect, onPreviewStatus]);
+  }, [footprint, candidates, preview, onCandidateSelect, onPreviewStatus, attempt, helpId]);
 
   return (
-    <div className="map-frame">
-      <div
-        aria-label={candidates ? "Candidate strips map" : "Returned imagery footprint"}
-        className="map-canvas"
-        ref={containerRef}
-      />
-      <p className="map-caption">
+    <div className="map-widget">
+      <div className="map-toolbar" aria-label="Map navigation" role="group">
+        <button type="button" className="secondary-button" disabled={status !== "ready"} onClick={() => mapRef.current?.zoomIn({ duration: 0 })}>Zoom in</button>
+        <button type="button" className="secondary-button" disabled={status !== "ready"} onClick={() => mapRef.current?.zoomOut({ duration: 0 })}>Zoom out</button>
+        <button type="button" className="secondary-button" disabled={status !== "ready"} onClick={() => { if (mapRef.current) fitArea(mapRef.current, footprint); }}>Fit area</button>
+      </div>
+      <div className="map-frame">
+        <div className="map-canvas" ref={containerRef} hidden={status === "error"} />
+        {status === "loading" && <p className="map-feedback" role="status">Loading map…</p>}
+        {status === "error" && (
+          <div className="map-feedback map-failure">
+            <p role="alert">Map unavailable. Search details remain available below. Check that your browser supports WebGL.</p>
+            <button type="button" className="secondary-button" onClick={() => { setStatus("loading"); setAttempt((current) => current + 1); }}>Retry map</button>
+          </div>
+        )}
+      </div>
+      <p className="map-caption" id={helpId}>
         {candidates
           ? "Orange: search bounds · Green: candidates · Purple: selected"
           : "Requested footprint · no external basemap configured"}
+        {" · Use arrow keys to pan, + or − to zoom when the map is focused."}
       </p>
     </div>
   );

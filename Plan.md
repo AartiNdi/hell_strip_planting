@@ -314,7 +314,8 @@ for consistent browsing.
 
 ## Milestone 5 — Integrated frontend and UX hardening
 
-**Status:** not started  
+**Status:** complete (human accepted)
+
 **Related issue:** Frontend map skeleton with overlay support
 
 ### Outcome
