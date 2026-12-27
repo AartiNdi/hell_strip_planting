@@ -23,7 +23,18 @@
 - Do not over-engineer the code.
 - Do not be overly defensive in coding.
 - Add or update tests when changing behavior.
-- Do not create issues, branches, commits, pull requests, or push changes unless explicitly requested.
+- Do not create issues or perform Git/GitHub writes unless explicitly requested or
+  authorized by the accepted-checkpoint handoff below.
+
+## Accepted checkpoint handoff
+- Human acceptance of a reviewed checkpoint authorizes committing its approved
+  changes, pushing the checkpoint branch, opening or updating its pull request
+  to `main`, merging after required checks pass, and creating and checking out
+  the next checkpoint branch from the merged `main`.
+- Follow the handoff in `Implement.md`. Stop for conflicts, failed required checks,
+  or changes outside the accepted scope. Never force-push or bypass protections.
+- Starting implementation of the next checkpoint still requires explicit human
+  authorization. GitHub agentic workflows remain paused.
 
 ## Validation
 - If the environment is not synchronized, run `uv sync --locked`.
