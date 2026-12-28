@@ -290,6 +290,7 @@ export function App() {
             </button>
             <p className="form-note">Invalid or oversized areas are rejected before imagery is accessed.</p>
           </div>
+          <p className="form-note">Imagery searches send bounds to Planetary Computer. Selecting a strip sends its location to the US Census Geocoder.</p>
         </form>
 
         <section className="results-panel" aria-labelledby="results-heading">

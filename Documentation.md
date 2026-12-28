@@ -7,17 +7,22 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 6 accepted and complete
+**Active milestone:** Milestone 7 accepted and complete
 
-**Overall state:** Milestones 0–6 are accepted and complete. Checkpoint 4c passed
+**Overall state:** Milestones 0–7 are accepted and complete. Checkpoint 4c passed
 the live D-009 API and browser smoke checks. Milestone 5 has implemented the
 integrated frontend, passed the primary-flow browser fixture smoke test, and
 passed all required repository validation. The human tested and accepted Milestone 5.
 Milestone 6 has produced human-accepted annotations for three approved pilot blocks,
 with source provenance, explicit reviewed and uncertain areas, and measured
 baseline detector accuracy. The human accepted Milestone 6.
+Milestone 7 reproduced the integrated live workflow from a clean installation,
+completed the security, privacy, dependency, licensing and accessibility
+reviews, and documented the remaining public-release limitations. The human
+accepted the local exploratory prototype and the Milestone 7 changes.
 
-**Next action:** Explicitly authorize Milestone 7 integrated review.
+**Next action:** All planned milestones are complete. Further detector
+improvements or release work require separate human authorization.
 P-004 remains deferred. Any fallback plant-data source requires separate approval.
 
 ## Milestone status
@@ -37,7 +42,7 @@ P-004 remains deferred. Any fallback plant-data source requires separate approva
 | 4c — Plant live smoke | complete | Human-accepted live D-009 plant pages, fresh provider verification, eligibility and attribute audit of 20 taxa, browser smoke, and passing validation |  |
 | 5 — UX hardening | complete | Human-tested and accepted integrated map and plant layout, shared API errors, search recovery, keyboard access, responsive browser checks, 38 passing frontend tests and all repository validation |  |
 | 6 — Ground truth | complete | Human accepted all 18 annotations and the repeatable three-block baseline evaluation with zero overlap and recorded limitations |  |
-| 7 — Integrated review | not started | No implementation evidence | Authorize 7 |
+| 7 — Integrated review | complete | Human-accepted clean locked install, passing backend and frontend validation, live browser flow and three pilot detections, local security/privacy improvements, licensing and accessibility review |  |
 
 Checkpoint 3a may follow accepted checkpoint 2a before the imagery UI exists.
 Checkpoint 4a may follow Milestone 1 once its own gates are accepted. Do not skip
@@ -904,7 +909,7 @@ Current repository commands:
 
 ```bash
 uv sync --locked
-uv run uvicorn hell_strip_planting.health:app --host 127.0.0.1 --port 8000
+uv run uvicorn hell_strip_planting.health:app --host 127.0.0.1 --port 8000 --no-access-log
 # Or use the project command with the same host and port defaults:
 uv run hell-strip-planting
 curl http://127.0.0.1:8000/health
@@ -969,16 +974,18 @@ demonstration. The Milestone 5 primary-flow fixture smoke is recorded above.
   recurrence before attributing it to provider behavior. The live D-009 plant
   lookup and browser smoke passed in checkpoint 4c; plant-attribute coverage
   remains limited.
-- The Woodloch candidate may contain few sidewalk-to-curb strips.
-  Live inspection in 3c found predominantly trees and shadows; none of the five
-  detected candidates could be confirmed as sidewalk-to-curb strips from the
-  image. The pilot shows likely vegetation false positives and raster-window
-  edge effects, which should be reviewed before evaluating detection accuracy.
+- Woodloch is a human-accepted negative block. Live inspection in 3c and
+  Milestone 7 found predominantly trees and shadows; the five detector
+  candidates are false positives under the accepted evaluation. Raster-window
+  edge effects remain a geometry limitation.
 - Ground-truth locations, licensing provenance and annotation method are
-  accepted in D-015 and D-016. The dataset is a draft with partial visual
-  coverage, and the polygons and review masks await human approval.
-- Detection quality is unmeasured. The raster-only detector cannot confirm a legal
-  sidewalk. The checkpoint 3a baseline segments NDVI vegetation and filters it by
+  accepted in D-015 and D-016. Dataset version 1.0 and all 18 labels are
+  human-accepted; Lake Day and Graystone have partial scoring coverage.
+- Milestone 6 measured zero precision, recall, F1 and IoU across the reviewed
+  sample, with 1,596 false-positive cells and 3,727 missed target cells. The
+  single accepted planting island at Lake Day was entirely missed. This baseline
+  only supports exploratory local use. The raster-only detector cannot confirm
+  a legal sidewalk. The checkpoint 3a baseline segments NDVI vegetation and filters it by
   area, width, and elongation; it does not yet infer vegetation between impervious
   surfaces. Default thresholds are NDVI 0.2, area 2–2,500 m², width 0.5–15 m, and
   elongation 1.5. Confidence is 70% NDVI strength and 30% elongation, capped from
@@ -1003,6 +1010,14 @@ demonstration. The Milestone 5 primary-flow fixture smoke is recorded above.
 - The production frontend build passes but reports a large-chunk warning because
   MapLibre is bundled with this first UI slice. This is a performance follow-up,
   not a functional or checkpoint-blocking failure.
+- Planetary Computer still reports `proprietary` for NAIP even though the USDA
+  source describes it as public domain. Resolve the discrepancy before public
+  redistribution of the Planetary Computer imagery. Ground truth uses direct
+  USDA-authoritative imagery and no raster is committed.
+- The API targets single-user localhost operation. There is no user
+  authentication, request-rate limiting, or production deployment configuration.
+  The clean local audit found no reported dependency vulnerabilities at audit time;
+  a public release needs additional operational security, privacy and licensing review.
 
 ## Audit log
 
@@ -1642,3 +1657,194 @@ produced a byte-identical copy of the saved evaluation JSON.
 
 - Human accepted the completed ground-truth dataset and baseline evaluation.
   Marked Milestone 6 complete. Milestone 7 awaits explicit authorization.
+
+### 2026-12-27 — Milestone 7 local integrated review
+
+The human authorized the final integrated review on `milestone7` using existing
+dependencies. The review assesses an exploratory localhost prototype. The
+accepted Milestone 6 evaluation remains the accuracy baseline. The detector
+thresholds, provider choices, plant ranking and dependency lockfiles were not changed.
+
+#### Clean installation and validation
+
+A fresh temporary directory was populated from the committed Milestone 6 tree
+plus the reviewed Milestone 7 edits, without copying the original virtual
+environment, node_modules, or caches into it. A locked offline install initially
+needed a missing Rasterio wheel; the regular locked install retrieved the exact
+dependency versions successfully. The isolated applications ran on localhost
+ports 8001 and 5174 for live verification (the temporary Vite proxy used 8001).
+The repository's documented defaults remain ports 8000 and 5173.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `uv sync --locked` | passed | Fresh Python 3.14.6 environment; 70 resolved, 68 installed |
+| `npm ci --no-audit --no-fund` | passed | Fresh Node v26.14.0 install, 248 packages; npm noted an optional fsevents lifecycle-script policy warning |
+| `uv run --no-sync ruff check .` | passed | All checks passed |
+| `uv run --no-sync ruff format --check .` | passed | 38 Python files formatted |
+| `uv run --no-sync mypy src tests` | passed | 25 source files checked |
+| `uv run --no-sync pytest` | passed | 89 backend tests, including three local security/privacy regression tests; existing Planetary Computer Pydantic warning |
+| `npm run lint` | passed | ESLint reported no issues |
+| `npm run test` | passed | 38 frontend tests |
+| `npm run typecheck` | passed | TypeScript reported no errors |
+| `npm run build` | passed | Main JavaScript 1,319.77 kB (371.87 kB gzip); existing MapLibre chunk-size warning |
+| `uv run python -m hell_strip_planting.evaluation data/ground_truth data/ground_truth/predictions` | passed | Output byte-identical to the accepted saved evaluation |
+| Live workflow | passed | See below |
+
+#### Integrated live workflow
+
+The fresh backend and actual frontend ran against the three accepted 2024 NAIP
+pilot boxes. No upstream calls were made by the deterministic test suite.
+
+| Approved pilot | NAIP item | Returned candidates |
+| --- | --- | ---: |
+| Woodloch (D-009) | `tx_m_3009553_ne_15_060_20241013` | 5 |
+| Lake Day Drive | `tx_m_3009545_sw_15_060_20241013` | 97 |
+| Graystone Hills | `tx_m_3009545_nw_15_060_20241013` | 68 |
+
+- Woodloch metadata returned EPSG:26915, RGB/NIR band order, 165 × 189
+  clipped pixels, and acquisition October 13, 2024 at 16:00 UTC. The browser
+  then launched candidate detection from the same submitted bounds and year.
+  Its aerial preview was 169 × 193 px. All five candidates were returned.
+- Keyboard selection of strip-003 highlighted the polygon and displayed
+  121.68 m², 12.362 m width and heuristic confidence 0.075526. The candidate
+  is an accepted false-positive example, but its location-based plant
+  lookup demonstrates the integration independently of detection accuracy.
+- The fresh plant lookup showed Montgomery County, TX, approximate hardiness
+  zone 9a, 10 eligible records of 683 source taxa. A second page increased
+  the total to 20 while retaining previous results. Source expansion showed
+  the USDA/Rootfast record, synonym check and both Texas invasive-list
+  outcomes (TDA and TISI source hashes matched the checkpoint 4c hashes).
+  The missing-attribute and site-suitability notices were visible. A separate
+  direct HTTP check returned 10 native eligible records with both list
+  screening outcomes on every record.
+- Lake Day and Graystone returned the expected 369 × 387 px previews and
+  candidate counts, reproducing the previously accepted baseline. A live
+  oversize request returned HTTP 422 with the structured cap error before
+  the service boundary. The browser showed local invalid-input feedback,
+  focus restoration, selection, layer controls and responsive results.
+- The actual browser's error/warning console was clear throughout the live
+  smoke. No raw imagery, signed URL, provider credentials or temporary
+  validation environment was added to the repository.
+
+#### Security and privacy review
+
+- The documented server binds to IPv4 loopback. Added accepted Host values
+  `127.0.0.1` and `localhost` to prevent arbitrary names from reaching the API
+  through DNS rebinding. A live arbitrary Host request returned 400; localhost
+  health returned 200. Local contract tests use the actual permitted Host.
+- Search and plant API responses now include `Cache-Control: no-store` to
+  limit caching of selected locations and imagery. Verified on live HTTP 200
+  imagery/plant responses and the 422 error. Default application access logs
+  are disabled, since plant coordinate queries otherwise appear in access
+  logs. The explicit uvicorn command documents the same setting.
+- The frontend sends search bounds and optional year to its local API, which
+  queries Planetary Computer and signs assets server-side. Only clipped
+  pixels, coordinates, safe metadata and candidate GeoJSON reach the browser.
+  Verified live detection output contained no asset URL or token; tests cover
+  sanitized errors and imagery metadata. Bounding and plant-page limits
+  are enforced before processing; plant HTTP requests use fixed source URLs,
+  encoded parameters, timeouts and response-size limits.
+- Selecting a candidate sends its coordinates to the Census Geocoder for
+  county lookup; Rootfast receives county and plant identifiers. The two
+  invasive-list requests use their public source locations. The frontend
+  provides this location disclosure and README describes the data flow.
+  The app has no account, tracker, analytics or persistent application database;
+  provider responses are held in a bounded process-local cache (512 entries,
+  one-hour TTL). External services may have their own retention and logging.
+  The browser's optional API documentation uses the framework's external
+  Swagger assets if opened; normal application rendering uses bundled assets.
+- External source links are restricted to HTTP(S) and use noreferrer; React
+  renders provider values as text. The tracked-file inventory contained no
+  .env files, keys, certificates, or raster images. The previous signed-URL
+  regression tests passed. This was a local threat review and focused regression
+  check, not a penetration test or complete historical Git secret scan.
+- Residual public-release concerns include authentication, rate limiting,
+  operational logging and retention, cross-origin request abuse, downstream
+  limits, HTTPS, and a production deployment policy. Host validation reduces
+  local DNS-rebinding risk but is not an authorization mechanism.
+
+#### Dependency and software-license review
+
+- Queried the [OSV batch advisory API](https://google.github.io/osv.dev/post-v1-querybatch/)
+  for all 69 registry package/version entries in uv.lock. No known advisory
+  IDs were returned. Ran npm audit against the locked frontend dependency
+  graph (274 entries reported, including dev/optional); zero vulnerabilities
+  at all severities. Neither scan guarantees absence of vulnerabilities,
+  including vulnerabilities in native libraries bundled in wheels.
+- Reviewed installed Python metadata and frontend lockfile license fields.
+  The repository uses MIT; direct Python libraries declare MIT, BSD-3-Clause
+  or Apache-2.0, with NumPy additionally listing bundled component licenses.
+  React and React DOM declare MIT; MapLibre declares BSD-3-Clause.
+  Other metadata includes MPL-2.0 (certifi, pathspec and development
+  lightningcss), PSF-2.0 (typing extensions), ISC, BSD-2-Clause, BlueOak-1.0.0
+  and CC-BY-4.0 (development caniuse-lite). The frontend lock has license
+  metadata for all entries. These metadata checks support local use; a
+  packaged binary distribution would require a third-party notice inventory
+  including native bundled components and review of redistribution obligations.
+
+#### Data-license review
+
+| Source | Finding and treatment |
+| --- | --- |
+| [USDA NAIP](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery) | USDA identifies the original imagery as public-domain data. Its requested attribution is recorded in README and the evaluation dataset. |
+| [Planetary Computer NAIP](https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip) | Live catalog continues to declare `proprietary`. D-015 established direct USDA imagery as the annotation source. Use Planetary Computer for local inspection; resolve the discrepancy before public redistribution of its imagery. |
+| [Rootfast documentation](https://rootfast.org/docs/) | Provider declares merged data CC0, USDA PLANTS and hardiness source records public domain, and taxonomic source GBIF CC0. Individually licensed photographs are excluded from the app and API output. Available attribute and source references are shown. |
+| [US Census Geocoder](https://www.census.gov/programs-surveys/geography/technical-documentation/complete-technical-documentation/census-geocoder.html) | Public geographic lookup service used for county name/FIPS. The app credits the service, sends coordinates only as needed, and does not redistribute Census boundary datasets. |
+| [Texas Department of Agriculture](https://texasagriculture.gov/Regulatory-Programs/Plant-Quality/Noxious-and-Invasive-Plants) | The published regulatory list is attached to 4 TAC §19.300(a). The application uses a reviewed scientific-name transcription with its source and digest; the source PDF is not committed. Changes require review before recommendations can pass screening. |
+| [Texas Invasive Species Institute](https://tsusinvasives.org/database/invasive-plants.html) | Public list of invasive plants. No broad reuse license was established; the app extracts scientific names for runtime factual screening and links to the source rather than republishing species descriptions, photos or a downloaded page. |
+
+The annotations are human-reviewed geometry from direct USDA reference imagery,
+and the baseline prediction captures include only geometry, numeric properties
+and safe provenance. No other data source or provider was selected. Public
+redistribution decisions remain separate from this local prototype review.
+
+#### Accessibility review
+
+Manual checks used the [WCAG 2.2 contrast minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)
+and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast)
+criteria as references. The existing page uses native labels, controls, headings,
+live status/error regions and a keyboard-accessible candidate list.
+
+- In the live browser, invalid longitude input focused the field, set
+  aria-invalid and announced the error. Keyboard activation submitted the
+  search, selected strip-003 and advanced plant pagination. View native plants
+  focused its heading; clearing selection returned focus to the candidate
+  heading. Map layer and fit controls worked. The accessibility tree exposed
+  labelled inputs, toggle states, status, selected-strip and plant content.
+- At 1366 × 900, the map and plant panel were side-by-side. At 390 × 844
+  and 320 × 640, the content stacked and the actual document width matched
+  the available width (375 px and 305 px). No horizontal overflow. The
+  focused plant heading had a visible outline on the narrower layout.
+- Improved the small orange metadata text contrast from approximately 3.80:1
+  to 6.15:1 on the light surface. Input and secondary-control boundaries now
+  have approximately 3.76:1 against the white surface and 3.64:1 against
+  the cream surface, compared with approximately 1.53:1 for the old input
+  border. Existing main form text and focus indicators have stronger contrast;
+  reduced-motion styling and native form controls were kept.
+- Candidate identifiers and selected details provide an alternative to map
+  colour and pointer-only selection. Map graphics can still be difficult to
+  interpret on complex aerial imagery. This was a focused manual keyboard,
+  browser accessibility-tree, reflow and contrast review. It does not establish
+  full WCAG compliance or cover every assistive technology.
+
+#### Final local review gate
+
+The integrated flow works on all three accepted pilot boxes; Woodloch completed
+the entire live imagery, detection and recommendation flow, including pagination.
+All clean-environment technical checks passed. The detector's zero-overlap
+results in Milestone 6 remain a material limitation: a user must independently
+verify candidate locations. Public release should remain separate from this
+local exploratory prototype review, with detection quality, data-license and
+operational safeguards addressed first.
+
+Updated README with user-facing limitations, local privacy and attribution
+information. Marked the integrated review ready for human review in Plan and
+Documentation. No dependency, detector, ranking, workflow, deployment or release
+changes were made. The next action is the human's final review.
+
+### 2026-12-27 — Milestone 7 accepted
+
+- Human approved the integrated local prototype review and the Milestone 7
+  changes. Marked Milestone 7 complete. All milestones in the current plan
+  are accepted; the documented accuracy, licensing and public-release
+  limitations remain. This acceptance authorizes the repository merge.

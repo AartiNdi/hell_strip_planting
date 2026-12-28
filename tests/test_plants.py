@@ -137,7 +137,7 @@ def plant_client(source: FixtureTransport, snapshot: Path) -> Iterator[TestClien
     )
     app.dependency_overrides[get_plant_service] = lambda: service
     try:
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://127.0.0.1") as client:
             yield client
     finally:
         app.dependency_overrides.pop(get_plant_service, None)
@@ -149,6 +149,7 @@ def test_api_returns_alphabetical_native_plants_with_attributes_and_provenance(
 ) -> None:
     response = plant_client.get(PLANT_ENDPOINT, params=LOCATION)
     assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
     result = PlantRecommendationsResponse.model_validate(response.json())
     assert result.location.county_fips == "48339"
     assert result.location.hardiness_zone == "9a"
