@@ -1,0 +1,115 @@
+{
+  "dataset_version": "1.0",
+  "review_status": "accepted",
+  "annotation_date": "2026-12-27",
+  "coordinate_reference_system": "EPSG:4326",
+  "source": {
+    "producer": "U.S. Department of Agriculture, Farm Production and Conservation Business Center, Geospatial Enterprise Operations (USDA FPAC-BC-GEO)",
+    "collection": "National Agriculture Imagery Program (NAIP)",
+    "imagery_service": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer",
+    "license": "Public domain (USDA); credit requested",
+    "license_reference": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "credit_policy": "https://www.fsa.usda.gov/help/policies-and-links",
+    "flight_date_index": "https://www.arcgis.com/home/item.html?id=671940eea1fd4971811428f3a1a98471",
+    "source_resolution_m": 0.6,
+    "acquired_date": "2024-10-13",
+    "rendering": {
+      "crs": "EPSG:3857",
+      "format": "png32",
+      "band_ids": [
+        0,
+        1,
+        2
+      ],
+      "adjust_aspect_ratio": false,
+      "mosaic_method": "esriMosaicLockRaster"
+    }
+  },
+  "blocks": [
+    {
+      "id": "lake-day",
+      "name": "Lake Day Drive, Grand Central Park",
+      "county_fips": "48339",
+      "zip_code": "77304",
+      "bounds_epsg4326": [
+        -95.4738,
+        30.2707,
+        -95.4716,
+        30.2727
+      ],
+      "geojson": "lake-day_2024.geojson",
+      "usda_object_id": 174847,
+      "usda_tile_name": "m_3009545_sw_15_060_20241013",
+      "planetary_computer_item_id": "tx_m_3009545_sw_15_060_20241013",
+      "source_view_extent_epsg3857": [
+        -10628094.800098842,
+        3538393.4782465566,
+        -10627849.897219095,
+        3538651.2682794346
+      ],
+      "source_view_pixels": [
+        369,
+        387
+      ],
+      "source_view_sha256": "00d1afbefdd2e1a06b36fdeca16f29af683cf2574b978ea8e9318f5e67140a8a"
+    },
+    {
+      "id": "graystone",
+      "name": "Graystone Hills Drive",
+      "county_fips": "48339",
+      "zip_code": "77304",
+      "bounds_epsg4326": [
+        -95.4975,
+        30.3399,
+        -95.4953,
+        30.3419
+      ],
+      "geojson": "graystone_2024.geojson",
+      "usda_object_id": 174845,
+      "usda_tile_name": "m_3009545_nw_15_060_20241013",
+      "planetary_computer_item_id": "tx_m_3009545_nw_15_060_20241013",
+      "source_view_extent_epsg3857": [
+        -10630733.072030643,
+        3547316.069978996,
+        -10630488.169150898,
+        3547574.04206063
+      ],
+      "source_view_pixels": [
+        369,
+        387
+      ],
+      "source_view_sha256": "9a9fbddf047021ff986a454eca90c0e3af889baa5780b0424b932d91b3a7fc21"
+    },
+    {
+      "id": "woodloch",
+      "name": "Woodloch (D-009)",
+      "county_fips": "48339",
+      "zip_code": null,
+      "bounds_epsg4326": [
+        -95.4115,
+        30.2165,
+        -95.4105,
+        30.2175
+      ],
+      "geojson": "woodloch_2024.geojson",
+      "usda_object_id": 174812,
+      "usda_tile_name": "m_3009553_ne_15_060_20241013",
+      "planetary_computer_item_id": "tx_m_3009553_ne_15_060_20241013",
+      "source_view_extent_epsg3857": [
+        -10621159.595822422,
+        3531409.366376186,
+        -10621048.276331628,
+        3531538.189665022
+      ],
+      "source_view_pixels": [
+        169,
+        193
+      ],
+      "source_view_sha256": "ed64329fb15f7387ea8344ef2fc5ab75fc676034a954feabd9c8eb78ba294c3e"
+    }
+  ],
+  "annotation_revision": "Human feedback: LD-R03 is the sole planting strip; Woodloch is vegetated; Graystone appears without sidewalks. Graystone shaded windows remain excluded pending review. Human instructed exclusion of the paved pedestrian path from LD-R03.",
+  "reviewed_draft_version": "0.3-draft",
+  "review_file": "review.json",
+  "review_date": "2026-12-27"
+}

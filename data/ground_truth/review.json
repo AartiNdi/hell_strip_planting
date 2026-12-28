@@ -1,0 +1,77 @@
+{
+  "dataset_version": "0.3-draft",
+  "decisions": {
+    "LD-R03": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-R01": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-R02": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-R04": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-R05": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-R06": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-R07": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-U01": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-U02": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "LD-U03": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-R01": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-R02": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-R03": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-R04": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-U01": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-U02": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "GH-U03": {
+      "decision": "accept",
+      "comment": ""
+    },
+    "WL-R04": {
+      "decision": "accept",
+      "comment": ""
+    }
+  }
+}
