@@ -7,14 +7,17 @@ Proposed decisions are not accepted. Do not implement from a proposal.
 
 ## Current status
 
-**Active milestone:** Milestone 5 accepted and complete
+**Active milestone:** Milestone 6 accepted and complete
 
-**Overall state:** Milestones 0–5 are accepted and complete. Checkpoint 4c passed
+**Overall state:** Milestones 0–6 are accepted and complete. Checkpoint 4c passed
 the live D-009 API and browser smoke checks. Milestone 5 has implemented the
 integrated frontend, passed the primary-flow browser fixture smoke test, and
 passed all required repository validation. The human tested and accepted Milestone 5.
+Milestone 6 has produced human-accepted annotations for three approved pilot blocks,
+with source provenance, explicit reviewed and uncertain areas, and measured
+baseline detector accuracy. The human accepted Milestone 6.
 
-**Next action:** Resolve the Milestone 6 human gates and explicitly authorize implementation.
+**Next action:** Explicitly authorize Milestone 7 integrated review.
 P-004 remains deferred. Any fallback plant-data source requires separate approval.
 
 ## Milestone status
@@ -33,8 +36,8 @@ P-004 remains deferred. Any fallback plant-data source requires separate approva
 | 4b — Recommendation UI | complete | Human-accepted plant panel, interior location, provenance, pagination, missing-data and error states; 30 frontend tests, browser fixture verification and human testing |  |
 | 4c — Plant live smoke | complete | Human-accepted live D-009 plant pages, fresh provider verification, eligibility and attribute audit of 20 taxa, browser smoke, and passing validation |  |
 | 5 — UX hardening | complete | Human-tested and accepted integrated map and plant layout, shared API errors, search recovery, keyboard access, responsive browser checks, 38 passing frontend tests and all repository validation |  |
-| 6 — Ground truth | not started | No implementation evidence | Approve pilot blocks and provenance |
-| 7 — Integrated review | not started | No implementation evidence | Complete preceding milestones |
+| 6 — Ground truth | complete | Human accepted all 18 annotations and the repeatable three-block baseline evaluation with zero overlap and recorded limitations |  |
+| 7 — Integrated review | not started | No implementation evidence | Authorize 7 |
 
 Checkpoint 3a may follow accepted checkpoint 2a before the imagery UI exists.
 Checkpoint 4a may follow Milestone 1 once its own gates are accepted. Do not skip
@@ -224,6 +227,66 @@ dependencies and the Python standard library. P-004 remains deferred.
 **Consequence:** Checkpoint 4a is authorized. No additional production packages
 or fallback provider are approved. The Texas invasive lists limit initial plant
 coverage to Texas counties. Checkpoints 4b and 4c require separate authorization.
+
+### D-015 — Milestone 6 pilot blocks and imagery provenance
+
+**Status:** accepted (2026-12-27)
+
+**Decision:** Approve three Montgomery County, Texas pilot blocks for ground-truth
+annotation, including the original D-009 pilot and two blocks in ZIP 77304.
+Use their October 13, 2024 USDA NAIP imagery (0.6 m acquisition resolution).
+
+| Block | EPSG:4326 bounds (west, south, east, north) | Matching Planetary Computer NAIP item | USDA object ID |
+| --- | --- | --- | ---: |
+| Lake Day Drive, Grand Central Park | `[-95.4738,30.2707,-95.4716,30.2727]` | `tx_m_3009545_sw_15_060_20241013` | 174847 |
+| Graystone Hills Drive | `[-95.4975,30.3399,-95.4953,30.3419]` | `tx_m_3009545_nw_15_060_20241013` | 174845 |
+| Woodloch (D-009) | `[-95.4115,30.2165,-95.4105,30.2175]` | `tx_m_3009553_ne_15_060_20241013` | 174812 |
+
+Both new blocks measure approximately 211 m × 223 m under D-008, and Woodloch
+approximately 96 m × 111 m. USDA's imagery catalog reports the matching original
+tile names, and its Texas 2024 flight index confirmed the same acquisition date
+and four-band imagery at the three locations. All three blocks were visually
+inspected using those tiles.
+
+**Licensing resolution for this milestone:** The USDA [federal data catalog](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery)
+and [USGS NAIP imagery service](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/)
+describe NAIP as public domain. USDA requests appropriate
+[imagery credit](https://www.fsa.usda.gov/help/policies-and-links). Planetary
+Computer's [collection metadata](https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip)
+still declares `proprietary`; the reason has not been verified. The human
+approved direct USDA imagery for annotation. The existing Planetary Computer
+pipeline remains the source of detector predictions. No Planetary Computer
+imagery will be redistributed with the annotations. The exact USDA reference
+service, tile IDs, georeferencing and credit are recorded in
+`data/ground_truth/manifest.json` and its README.
+
+**Consequence:** The pilot and annotation-provenance gate for Milestone 6 is
+satisfied. The revised evaluation dataset has one human-identified positive
+at Lake Day and negative examples at Graystone and Woodloch. This
+does not change the production imagery provider or add vector data inputs.
+
+### D-016 — Milestone 6 manual ground truth and evaluation metrics
+
+**Status:** accepted (2026-12-27); all 18 features human accepted in review.json.
+
+**Decision:** Independently trace ground-truth polygons manually from the
+approved USDA imagery. Evaluate the existing raster-only detector with
+precision, recall, F1 score, and Intersection over Union (IoU). Use existing
+dependencies. The human explicitly authorized the initial annotation stage
+and asked to stop for review of the polygons.
+
+**Annotation method:** Distinguish visible traditional sidewalk-to-curb strip
+polygons, explicit reviewed windows and uncertain areas. Only the union of
+reviewed windows after excluding uncertain areas is eligible for scoring.
+Other ground, including unresolved obscured areas, stays unscored. The human
+specifically identified LD-R03 as a planting strip; its earlier exclusion as a
+median is superseded for this dataset. The documented evaluation method
+uses a common 0.6 m projected grid and area-based metrics with explicit
+denominator handling.
+
+**Consequence:** Milestone 6 annotation work is authorized. The human must
+review and approve the individual labels and review masks before the detector
+evaluation is implemented or run.
 
 ## Accepted technology decisions
 
@@ -747,6 +810,83 @@ remains recorded in checkpoints 2c, 3c and 4c. All changes are limited to the
 frontend and project documentation. P-004 remains deferred. Milestone 6 awaits
 human acceptance of Milestone 5 and its own implementation authorization.
 
+### 2026-12-27 — Milestone 6 draft annotation validation
+
+The human accepted the three pilot locations, approved direct USDA imagery for
+manual annotation and approved precision, recall, F1 and IoU. The authorized
+work stops at human review of the individual polygons and evaluation masks.
+
+| Command or check | Result | Evidence |
+| --- | --- | --- |
+| USDA 2024 reference view, all three D-015 boxes | passed | All three exact mosaic IDs returned bounded RGB images with EPSG:3857 extent and expected dimensions (369 × 387 px for the two 77304 blocks, 169 × 193 px for Woodloch); matching tile names and acquisition date recorded |
+| Manual annotation geometry and scope | passed structural validation | 24 GeoJSON features: four draft positives, 13 review windows and seven uncertain masks. All target geometry lies within the evaluated mask at 4× oversampled source resolution. Human interpretation remains pending. |
+| Local review page | passed browser check | Actual USDA references with all 24 GeoJSON overlays. Verified positive-strip and review-window highlighting, layer visibility and annotation IDs. The review page is a local artifact outside the repository. |
+| `uv sync --locked --offline` | passed | 70 packages resolved, 68 checked |
+| `uv run --no-sync ruff check .` | passed | All checks passed |
+| `uv run --no-sync ruff format --check .` | passed | 36 Python files formatted |
+| `uv run --no-sync mypy src tests` | passed | No issues in 23 source files |
+| `uv run --no-sync pytest` | passed with existing warning | All 84 backend tests passed, including seven new ground-truth tests; Planetary Computer Pydantic deprecation warning |
+| `uv run --no-sync npm run lint` | passed | ESLint reported no issues |
+| `uv run --no-sync npm run test` | passed | 38 frontend tests passed |
+| `uv run --no-sync npm run typecheck` | passed | TypeScript reported no errors |
+| `uv run --no-sync npm run build` | passed with existing warning | Main JavaScript 1,319.61 kB (371.81 kB gzip); MapLibre chunk-size warning |
+| Detector evaluation and accuracy metrics | pending human review | The procedure is documented in `data/ground_truth/README.md`. Accuracy metrics have not been calculated. |
+
+Annotation used direct USDA images locked to source tile IDs and georeferenced
+against each server-reported extent. All traces were drawn independently of
+detector predictions. The repository contains only small GeoJSON, provenance JSON,
+the annotation/readout protocol and deterministic validation tests.
+
+| Block | Draft strips | Review windows | Uncertain areas | Approximate reviewed coverage |
+| --- | ---: | ---: | ---: | ---: |
+| Lake Day Drive | 3 (LD-S01–03) | 6 | 3 | 27.0% |
+| Graystone Hills | 1 (GH-S01) | 4 | 3 | 12.1% |
+| Woodloch | 0 | 3 | 1 | 1.8% |
+
+The coverage percentages describe manually delineated and visibly assessable
+windows, with uncertainty subtracted. They are not estimates of detector
+accuracy. Woodloch's canopy-obscured ground remains largely unscored and cannot
+serve as a confirmed block-wide negative. Lake Day's median and visible
+residential interiors serve as non-target examples under the current product
+scope. Narrow verge boundaries in both 77304 sites are subject to approximately
+pixel-scale interpretation error and require human review.
+
+The temporary USDA image previews and review visualization remain outside the
+repository. Planetary Computer source imagery was not distributed. The prior
+licensing discrepancy remains documented in D-015, while the accepted USDA
+reference and source attribution are fixed for the annotations.
+
+Follow-up: human review of the strips, review-area boundaries and uncertain
+masks. Once accepted, implement and run the recorded evaluation procedure.
+No production code, dependencies, detector thresholds or Milestone 7 work were
+changed.
+
+#### Human annotation feedback — draft 0.2
+
+The human identified LD-R03 as the sole planting strip, Woodloch as entirely
+vegetated, and Graystone as appearing to lack sidewalks. Reclassified LD-R03
+as the only positive, retained its original outline (including the internal
+paved path for boundary confirmation), and added a matching scoring window
+LD-R07. Removed LD-S01–03 and GH-S01. Replaced Woodloch's earlier masks with
+one full-box negative window, WL-R04. Graystone's shaded corridors remain
+unscored pending confirmation. The revised dataset has one positive, 11 review
+windows and six uncertain masks across the three blocks.
+
+Regenerated the local interactive review page. Ruff lint, formatting and all
+84 backend tests (including all seven ground-truth tests) passed. The existing
+Planetary Computer deprecation warning remains. The revised geometry still
+awaits human confirmation, and no detector performance metrics were calculated.
+
+#### Human annotation feedback — draft 0.3
+
+The human confirmed that LD-R03 excludes its internal paved pedestrian path.
+Traced its two vegetated parts as one MultiPolygon, preserving LD-R07 as the
+evaluation window so the path is a negative surface. Extended the offline
+geometry validation to cover MultiPolygon components. Added Accept, Reject and
+Pending controls, optional comments and JSON export to the local review page
+for all 18 annotations. Ruff lint, formatting and all 84 tests passed.
+The revised labels remain pending review; evaluation has not begun.
+
 Use this format for future validation entries:
 
 ```text
@@ -781,6 +921,7 @@ uv run ruff format --check .
 uv run pytest tests/test_imagery.py
 uv run pytest tests/test_detection.py
 uv run pytest tests/test_plants.py
+uv run pytest tests/test_ground_truth.py
 uv run pytest
 cd frontend
 npm ci
@@ -833,7 +974,9 @@ demonstration. The Milestone 5 primary-flow fixture smoke is recorded above.
   detected candidates could be confirmed as sidewalk-to-curb strips from the
   image. The pilot shows likely vegetation false positives and raster-window
   edge effects, which should be reviewed before evaluating detection accuracy.
-- Ground-truth locations, licensing notes, and annotation method are undecided.
+- Ground-truth locations, licensing provenance and annotation method are
+  accepted in D-015 and D-016. The dataset is a draft with partial visual
+  coverage, and the polygons and review masks await human approval.
 - Detection quality is unmeasured. The raster-only detector cannot confirm a legal
   sidewalk. The checkpoint 3a baseline segments NDVI vegetation and filters it by
   area, width, and elongation; it does not yet infer vegetation between impervious
@@ -1454,3 +1597,48 @@ demonstration. The Milestone 5 primary-flow fixture smoke is recorded above.
 - Marked Milestone 5 complete in the plan and status table. Validation and
   browser evidence remain recorded above. Milestone 6 awaits its human gates
   and explicit implementation authorization.
+
+### 2026-12-27 — Milestone 6 pilot and annotation gate
+
+- Human approved Lake Day Drive, Graystone Hills Drive and D-009 Woodloch; the
+  direct USDA annotation reference; manual annotations; precision, recall, F1,
+  and Intersection over Union; and the existing dependencies. Recorded D-015
+  and D-016 as accepted.
+- Created three draft GeoJSON collections and their provenance manifest and
+  protocol under `data/ground_truth/`. The draft has four provisional strip
+  polygons, 13 review windows and seven uncertain masks. Every feature is
+  marked pending human review. The live detector was not run against these
+  annotations and its predictions did not inform their geometry.
+- Added seven deterministic dataset tests. All 84 backend tests, 38 frontend
+  tests, lint, formatting, type checks, and production frontend build passed.
+  Browser-verified the local annotation review aid. Ground-truth geometry
+  review is the next gate; the evaluation and Milestone 7 have not started.
+
+### 2026-12-27 — Milestone 6 human annotation acceptance and evaluation
+
+Human returned dataset 0.3 review JSON with all 18 decisions accepted and no comments.
+Recorded the exact review file, marked the geometry accepted and versioned the
+dataset 1.0. Used the unchanged default detector with the three approved bounded
+2024 Planetary Computer items; verified exact item IDs and saved safe prediction
+GeoJSON. Rasterized the reviewed masks and candidates on a shared 0.6 m EPSG:26915
+grid per site. The aggregate was TP 0, FP 1,596, FN 3,727 cells, with precision,
+recall, F1 and IoU all zero. Lake Day's sole accepted island was entirely missed.
+Graystone and Woodloch have no positive labels, making their recall undefined.
+Detailed per-block results and reproduction command are in data/ground_truth/README.md.
+No detector thresholds or production dependencies changed. Awaiting human review
+of the completed evaluation.
+
+Validation: `uv run --no-sync ruff check .` and
+`uv run --no-sync ruff format --check .` passed (38 files).
+`uv run --no-sync mypy src tests` passed (25 files), and
+`uv run --no-sync pytest` passed (86 tests). Frontend
+`npm run lint`, `npm run test` (38 tests), `npm run typecheck` and
+`npm run build` all passed through the existing uv environment.
+The existing Planetary Computer deprecation and Vite bundle warnings remain.
+Rerunning `uv run python -m hell_strip_planting.evaluation data/ground_truth data/ground_truth/predictions`
+produced a byte-identical copy of the saved evaluation JSON.
+
+### Milestone 6 accepted
+
+- Human accepted the completed ground-truth dataset and baseline evaluation.
+  Marked Milestone 6 complete. Milestone 7 awaits explicit authorization.

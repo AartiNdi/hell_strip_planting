@@ -345,7 +345,8 @@ primary flow. Do not introduce the frontend for the first time here.
 
 ## Milestone 6 — Ground truth and evaluation
 
-**Status:** not started  
+**Status:** complete (human accepted)
+
 **Related issue:** Pilot ground-truth samples and evaluation notes
 
 ### Outcome
@@ -355,8 +356,11 @@ be assessed and improved.
 
 ### Human gates
 
-- Approve selected pilot blocks and licensing or provenance notes.
-- Human-review all ground-truth geometry before treating metrics as meaningful.
+- Approve selected pilot blocks and licensing or provenance notes (accepted in
+  D-015).
+- Approve manual annotation and evaluation metrics (accepted in D-016).
+- Human-review all ground-truth geometry, including uncertain and reviewed
+  areas, before running the detector evaluation (accepted).
 
 ### Acceptance criteria
 
@@ -369,6 +373,9 @@ be assessed and improved.
 
 - Validate GeoJSON structure and CRS.
 - Run all repository validation and the documented evaluation procedure.
+
+The draft annotations and evaluation protocol are in
+`data/ground_truth/`. Geometry was accepted before the evaluation procedure was implemented and run.
 
 ## Milestone 7 — Integrated review
 

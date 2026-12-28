@@ -1,0 +1,32 @@
+{
+  "type": "FeatureCollection",
+  "bbox": [
+    -95.4115,
+    30.2165,
+    -95.4105,
+    30.2175
+  ],
+  "features": [
+    {
+      "type": "Feature",
+      "id": "WL-R04",
+      "properties": {
+        "role": "review_area",
+        "review_status": "accepted",
+        "note": "Human identified Woodloch as entirely vegetated, with no planting strip. Full approved box is the proposed negative review window."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-95.4115, 30.2165],
+            [-95.4105, 30.2165],
+            [-95.4105, 30.2175],
+            [-95.4115, 30.2175],
+            [-95.4115, 30.2165]
+          ]
+        ]
+      }
+    }
+  ]
+}
