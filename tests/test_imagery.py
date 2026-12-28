@@ -249,13 +249,14 @@ def test_imagery_endpoint_returns_safe_metadata_without_signed_url() -> None:
         catalog, FakeClipper()
     )
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/imagery/search", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:
         app.dependency_overrides.clear()
 
     assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
     body = response.json()
     assert body["item_id"] == "selected"
     assert body["source_crs"] == "EPSG:26915"
@@ -269,7 +270,7 @@ def test_imagery_endpoint_maps_no_coverage_to_shared_error() -> None:
         FakeCatalog(), FakeClipper()
     )
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/imagery/search", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:
@@ -290,7 +291,7 @@ def test_imagery_endpoint_maps_signing_failure_without_leaking_details() -> None
     )
     app.dependency_overrides[get_imagery_service] = lambda: service
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/imagery/search", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:
@@ -313,7 +314,7 @@ def test_imagery_endpoint_maps_catalog_failure_to_shared_error() -> None:
     )
     app.dependency_overrides[get_imagery_service] = lambda: service
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/imagery/search", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:
@@ -337,7 +338,7 @@ def test_imagery_endpoint_rejects_oversize_bounds_before_catalog_access(
 
     monkeypatch.setattr("hell_strip_planting.imagery.naip.Client.open", fail_if_opened)
 
-    response = TestClient(app).post(
+    response = TestClient(app, base_url="http://127.0.0.1").post(
         "/api/imagery/search",
         json={"bbox": [-95.42, 30.21, -95.40, 30.22]},
     )
@@ -347,7 +348,7 @@ def test_imagery_endpoint_rejects_oversize_bounds_before_catalog_access(
 
 
 def test_imagery_endpoint_rejects_invalid_bounds() -> None:
-    response = TestClient(app).post(
+    response = TestClient(app, base_url="http://127.0.0.1").post(
         "/api/imagery/search",
         json={"bbox": [-95.40, 30.21, -95.41, 30.22]},
     )

@@ -30,7 +30,7 @@ from hell_strip_planting.contracts import (
 )
 from hell_strip_planting.health import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://127.0.0.1")
 
 
 @pytest.mark.parametrize(

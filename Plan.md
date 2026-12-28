@@ -379,7 +379,7 @@ The draft annotations and evaluation protocol are in
 
 ## Milestone 7 — Integrated review
 
-**Status:** not started
+**Status:** complete (local prototype integrated review human accepted)
 
 ### Outcome
 

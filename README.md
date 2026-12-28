@@ -1,6 +1,6 @@
 # Hell Strip Identifier
 
-Hell Strip Identifier is a local application designed to find likely narrow
+Hell Strip Identifier is an exploratory local application designed to find likely narrow
 planting strips from aerial imagery and help users explore locally native plants.
 
 Enter a small US bounding box in the local web interface to find candidate
@@ -61,10 +61,33 @@ they belong to when editing the search inputs. You can cancel a pending search,
 retry a failed request, or reset the form to the saved pilot bounds.
 
 The detector estimates candidates from vegetation and shape in the raster.
+In the small [reviewed Montgomery County evaluation](data/ground_truth/README.md),
+it missed the only human-identified planting strip and reported false positives.
 Verify sidewalks, curbs, and planting suitability on site. Plant recommendations
 currently cover Texas counties. They describe locally native plants screened
 against both accepted invasive lists and include available attributes for
 assessing suitability at the selected site.
+
+## Privacy and data sources
+
+Run the application on your own computer. The API accepts local hostnames and
+the documented server binds to the loopback interface. Imagery searches send
+bounding-box coordinates to Microsoft Planetary Computer. Plant searches send
+the selected location to the US Census Geocoder; Rootfast receives county and
+plant identifiers. The Texas invasive-list services receive requests for their
+public lists. API responses are marked to prevent HTTP caching, the provider
+cache is in memory, and the project server disables access logging because
+plant requests contain coordinates. External providers may retain request data
+under their own policies.
+
+Imagery is used for local inspection. USDA describes NAIP as public-domain data,
+but Planetary Computer's current collection metadata differs. The ground-truth
+annotations use USDA-authoritative imagery. See the
+[evaluation dataset provenance](data/ground_truth/README.md) for sources and
+attribution.
+
+Imagery credit: U.S. Department of Agriculture, Farm Production and
+Conservation Business Center, Geospatial Enterprise Operations.
 
 ## Check that the application is running
 
@@ -158,7 +181,7 @@ the available attributes and actual site conditions before choosing plants.
   raster-only detection, and native-plant recommendations.
 - `tests/`: automated tests and deterministic fixtures.
 - `frontend/`: Vite, React, TypeScript, and MapLibre web interface.
-- `data/ground_truth/`: reviewed evaluation data when it becomes available.
+- `data/ground_truth/`: reviewed pilot data, provenance, and baseline evaluation.
 - `Prompt.md`: product goals, requirements, and constraints.
 - `Plan.md`: implementation phases and acceptance criteria.
 - `Implement.md`: repository development runbook.

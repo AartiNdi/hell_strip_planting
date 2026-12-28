@@ -158,7 +158,7 @@ def test_area_search_composes_replaceable_imagery_and_detector_boundaries() -> N
     app.dependency_overrides[get_imagery_service] = lambda: imagery
     app.dependency_overrides[get_detector] = lambda: cast(Detector, detector)
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/areas/search", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:
@@ -176,7 +176,7 @@ def test_area_search_preview_uses_same_clip_once(include_strip: bool) -> None:
     imagery = FakeImageryService(synthetic_image(include_strip=include_strip))
     app.dependency_overrides[get_imagery_service] = lambda: imagery
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/areas/search?include_preview=true", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:
@@ -205,7 +205,7 @@ def test_area_search_preview_failure_returns_shared_error() -> None:
     imagery = FakeImageryService(image)
     app.dependency_overrides[get_imagery_service] = lambda: imagery
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, base_url="http://127.0.0.1").post(
             "/api/areas/search?include_preview=true", json=AREA_SEARCH_REQUEST_EXAMPLE
         )
     finally:

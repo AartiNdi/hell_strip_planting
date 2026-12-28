@@ -100,7 +100,7 @@ main {
 
 .eyebrow {
   margin: 0 0 12px;
-  color: #d45f32;
+  color: #a64029;
   font-size: 0.74rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -229,7 +229,7 @@ input {
   width: 100%;
   min-width: 0;
   padding: 10px 11px;
-  border: 1px solid #cbd2ca;
+  border: 1px solid #77877c;
   border-radius: 8px;
   outline: none;
   color: #18342b;
@@ -318,7 +318,7 @@ button:disabled {
 }
 
 .secondary-button {
-  border: 1px solid #c5cec7;
+  border: 1px solid #77877c;
   color: #1f5947;
   background: #fffefb;
 }

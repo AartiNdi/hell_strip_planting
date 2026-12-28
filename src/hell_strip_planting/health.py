@@ -5,7 +5,9 @@ from typing import Annotated, Any
 
 from fastapi import Body, Depends, FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import RequestResponseEndpoint
 
 from hell_strip_planting.contracts import (
     AREA_SEARCH_REQUEST_EXAMPLE,
@@ -76,6 +78,22 @@ app = FastAPI(
         "coordinates."
     ),
 )
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=["127.0.0.1", "localhost"],
+    www_redirect=False,
+)
+
+
+@app.middleware("http")
+async def prevent_search_caching(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    """Keep location-sensitive API responses out of HTTP caches."""
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class _ApiContractError(Exception):
